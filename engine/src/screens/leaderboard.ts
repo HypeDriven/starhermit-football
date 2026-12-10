@@ -3,8 +3,9 @@
 import * as ui from "starhermit:ui";
 import type { GameStats, LeaderboardEntry } from "starhermit:platform";
 import type { Audio } from "../audio.ts";
-import { P, displayNameNow, errorMessage } from "../platform.ts";
+import { P, displayNameNow, errorMessage, me as meNow } from "../platform.ts";
 import { T } from "../i18n.ts";
+import { sim } from "../sim.ts";
 
 const PAGE_SIZE = 20;
 
@@ -79,6 +80,15 @@ export class LeaderboardScreen {
           ui.label(String(me.elo), { tone: "accent" });
           ui.label(T("{w}W · {l}L · {d}D", { w: me.wins ?? 0, l: me.losses ?? 0, d: me.draws ?? 0 }), { tone: "muted" });
         }, { spacing: 11, align: "center" });
+        const S = sim();
+        const dev = S.developmentFor((me.wins ?? 0) + (me.losses ?? 0) + (me.draws ?? 0));
+        ui.label(T("Division {n}", { n: S.divisionFor(me.elo) }), { tone: "accent" });
+        ui.label(T("Development: pace {a} · passing {b} · finishing {c}", { a: dev.pace, b: dev.passing, c: dev.finishing }), { tone: "muted" });
+        const who = meNow();
+        if (who) {
+          const f = S.weeklyForm(who.userId, Date.now());
+          ui.label(T("Weekly form: {state}", { state: T(f > 0 ? "sharp" : f < 0 ? "flat" : "steady") }), { tone: "muted" });
+        }
       }
     }, { padding: 12, align: "center" });
     const friends = ui.checkbox(T("Friends only"), this.friendsOnly);

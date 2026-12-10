@@ -1,0 +1,65 @@
+# viewport 1280x720
+until 1200 =SCENARIO CHALLENGES
+save 01-menu
+click =SCENARIO CHALLENGES
+frames 40
+save 02-challenges
+click =Finish level or ahead
+frames 90
+save 03-scenario-start
+hold KeyW
+frames 100
+save 04-running
+key Space 30
+frames 30
+save 05-shot
+hold KeyA
+frames 25
+release KeyA
+frames 100
+key Space 8
+frames 60
+save 06-chase
+key KeyK 5
+frames 60
+hold KeyD
+frames 40
+release KeyD
+frames 100
+key Space 40
+frames 60
+save 07-late
+until 2400 CHALLENGE
+save 07b-result
+frames 30
+click =MAIN MENU
+frames 60
+save 08c-menu
+click =CUP OF SIDES
+frames 40
+save 09-cup
+click =PLAY MATCH
+frames 240
+save 10-walkout
+until 900 1st 0
+save 11-kickoff
+hold KeyW
+frames 120
+save 12-cup-run
+key Space 30
+frames 60
+key KeyL 5
+frames 60
+hold KeyD
+frames 30
+release KeyD
+frames 100
+key KeyK 5
+frames 80
+save 13-cup-mid
+key Space 45
+frames 100
+save 14-cup-later
+frames 100
+save 15-cup-end
+release KeyW

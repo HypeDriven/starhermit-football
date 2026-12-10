@@ -194,8 +194,9 @@ export interface PlayerView {
   place(x: number, y: number, z: number, facing: number): void;
   update(dt: number, ent: PoseEntity): void;
   setNameVisible(visible: boolean): void;
-  /** Redraws the tag with a new label ("You" after a language change). */
-  setName(name: string): void;
+  /** Redraws the tag with a new label ("You" after a language change
+   * or a practice control switch). `isYou` retints it gold. */
+  setName(name: string, isYou?: boolean): void;
   dispose(): void;
 }
 
@@ -260,7 +261,8 @@ export function createPlayerMesh(opts: PlayerViewOptions): PlayerView {
   const rl = buildLeg(-1);
 
   // Name tag floats above the head (~2.2 m).
-  let tag: NameTag = createNameTag(opts.name || "", { color: opts.nameColor || kit.shirt, isYou: !!opts.isYou });
+  let you = !!opts.isYou;
+  let tag: NameTag = createNameTag(opts.name || "", { color: opts.nameColor || kit.shirt, isYou: you });
   tag.sprite.position.y = 2.2;
   group.add(tag.sprite);
 
@@ -283,8 +285,9 @@ export function createPlayerMesh(opts: PlayerViewOptions): PlayerView {
     setNameVisible(visible: boolean): void {
       tag.sprite.visible = visible;
     },
-    setName(name: string): void {
-      const next = createNameTag(name || "", { color: opts.nameColor || kit.shirt, isYou: !!opts.isYou });
+    setName(name: string, isYou?: boolean): void {
+      if (isYou !== undefined) you = isYou;
+      const next = createNameTag(name || "", { color: opts.nameColor || kit.shirt, isYou: you });
       next.sprite.position.y = tag.sprite.position.y;
       next.sprite.visible = tag.sprite.visible;
       group.remove(tag.sprite);

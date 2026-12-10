@@ -28,6 +28,8 @@ export interface InputFrame {
 
 export interface Joystick {
   active: boolean;
+  /** The vector comes from the movement keys (a run that ramps to a sprint), not a stick. */
+  key?: boolean;
   /** −1..1, screen right. */
   x: number;
   /** −1..1, screen down. */
@@ -115,7 +117,7 @@ export class Steering {
     if (!targetTurn && Math.abs(this.turnAxis) < 0.03) this.turnAxis = 0;
     if (!targetFwd && Math.abs(this.fwdAxis) < 0.03) this.fwdAxis = 0;
     // Keys give 1; a gamepad stick counts as "forward" past half travel.
-    const forward = targetFwd > 0.5;
+    const forward = targetFwd > 0.5 || (joy.active && joy.key === true);
     this.keyboardMoveTime = forward ? this.keyboardMoveTime + step : 0;
 
     // Touch is analog and stays world-directed (camera-relative).
@@ -134,7 +136,7 @@ export class Steering {
         mx /= m;
         mz /= m;
       }
-      touchSprint = Math.hypot(joy.x, joy.y) > TOUCH_SPRINT;
+      touchSprint = joy.key !== true && Math.hypot(joy.x, joy.y) > TOUCH_SPRINT;
     }
 
     const o = this.out;
@@ -144,7 +146,7 @@ export class Steering {
     o.turn = steering ? this.turnAxis : null;
     o.fwd = steering ? this.fwdAxis : null;
     // Desktop movement ramps from a run to a sprint; no modifier needed.
-    o.sprint = (!touch && forward && this.keyboardMoveTime >= AUTO_SPRINT_S) || touchSprint;
+    o.sprint = ((!touch || joy.key === true) && forward && this.keyboardMoveTime >= AUTO_SPRINT_S) || touchSprint;
     o.pass = this.passEdge;
     o.tackle = this.tackleEdge;
     o.shoot = this.shootReleased;

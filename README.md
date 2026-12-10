@@ -14,13 +14,13 @@ that fill any seat a human doesn't take.
 
 The game is a script game of the StarHermit engine: TypeScript in `engine/`
 on the runtime's host API, with `server.js` as the one match simulation. It
-pins engine release 1.47.0 (`engine.minor=47`) (`engine.version` in `starhermit.txt`): browsers play
+pins engine release 1.62.0 (`engine.minor=62`) (`engine.version` in `starhermit.txt`): browsers play
 it from `index.html`, the loader page that loads that release's web runtime from
-wiki.starhermit.com, and the StarHermit Windows client plays the same files
+engine.starhermit.com, and the StarHermit Windows client plays the same files
 natively. The game holds no engine code. Its old three.js browser client is on
 the `deprecated` branch (and in history up to commit 80b94ff).
 
-After any change, run `starhermit package --web .` with the 1.47.0 runtime (or
+After any change, run `starhermit package --web .` with the 1.62.0 runtime (or
 `cargo starhermit package --web` from the engine checkout) to rewrite
 `index.html` and the file index `starhermit-files.json`, then commit them with
 the change.
@@ -28,7 +28,7 @@ the change.
 ## Playing
 
 - **Run it**: `starhermit /path/to/starhermit-football` runs the game in the
-  signed StarHermit runtime. Signed out it is offline mode (Practice vs AI);
+  signed StarHermit runtime. Practice vs AI and Scenario Challenges work offline;
   signed in to StarHermit (the runtime's Options, F1) the online modes use the
   platform through the runtime. `starhermit … --check` validates the package
   and plays 120 frames headless.
@@ -43,6 +43,7 @@ the change.
 ## Modes
 
 - **Practice vs AI** — instant offline match, team size 1–11 per side.
+- **Scenario Challenges** — finish a seeded 3v3 match from a late attacking or defending position. Finish level or ahead, or protect an existing lead until the final whistle.
 - **Quick Play** — joins (or creates) an open room; a 30-second window fills
   with other players, then empty seats become AI with random names.
 - **Create Lobby** — invite StarHermit friends, then Find Match: best-effort
@@ -63,7 +64,7 @@ the change.
 
 | Action | Keyboard / mouse | Gamepad | Touch |
 |---|---|---|---|
-| Move | WASD / arrows (tank steering) | left stick / D-pad | on-screen stick (full tilt = sprint) |
+| Move | WASD / arrows (camera-relative) | left stick / D-pad | on-screen stick (full tilt = sprint) |
 | Camera | click the pitch, then move the mouse | right stick | automatic ball-follow camera |
 | Sprint | automatic after a brief acceleration | automatic | stick to the edge |
 | Pass | L / right mouse, or tap shoot | South | PASS |

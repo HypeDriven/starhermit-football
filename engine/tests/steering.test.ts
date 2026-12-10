@@ -70,3 +70,14 @@ test("clearing drops held state and pending edges", () => {
   const f = s.frame(0.016, 0, 0, 0, still, false);
   assert.equal(f.pass || f.tackle || f.shootHeld, false);
 });
+
+test("movement keys give a camera-relative direction that ramps to a sprint", () => {
+  const s = new Steering();
+  const keys = { active: true, key: true, x: 0, y: -1 }; // up, away from the camera
+  let f = s.frame(0.016, Math.PI / 2, 0, 0, keys, false);
+  assert.equal(f.turn, null, "no tank steering");
+  assert.ok(Math.abs(f.mx) < 1e-9 && f.mz > 0.99, `moves along the camera's heading (${f.mx}, ${f.mz})`);
+  assert.equal(f.sprint, false);
+  for (let t = 0; t < AUTO_SPRINT_S + 0.05; t += 0.016) f = s.frame(0.016, Math.PI / 2, 0, 0, keys, false);
+  assert.equal(f.sprint, true);
+});

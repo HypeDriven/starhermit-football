@@ -77,7 +77,7 @@
 // --native DIR` writes its file index for a folder upload the StarHermit
 // client installs and plays natively, and `starhermit package --web DIR --out
 // UPLOAD` writes its web upload, its loader pinned to the same release on
-// https://wiki.starhermit.com/engine/. `cargo starhermit` has the same
+// https://engine.starhermit.com/engine/. `cargo starhermit` has the same
 // commands for engine developers.
 //
 // Modules. Scripts are ECMAScript modules; `import` takes the built-in
@@ -330,6 +330,759 @@ declare module "starhermit:engine" {
   /** The runtime's minor version of the host API (members it added). */
   export const API_MINOR: number;
 
+  // -- Host API 1.43's minors (since API_MINOR 43) ----------------------------
+  // Each is 43 for games declaring engine.minor=43 or later and undefined
+  // for older games (a named import fails to link): feature-detect with
+  // `import * as engine from "starhermit:engine"` and, say,
+  // `engine.HOOK_ACCESS_MINOR !== undefined`. Every host-API minor constant
+  // of 1.43 is here; some are also in the module of their feature
+  // (`starhermit:scene`'s COLOR_LUT_MINOR, DECALS_MINOR, DISTORTION_MINOR,
+  // LIGHT_PROBE_MINOR, POST_ACCESS_MINOR and SCENE_DEPTH_PRECISION_MINOR).
+  /** Mipmapped `DataArrayTexture`s. */
+  export const ARRAY_MIPMAPS_MINOR: number;
+  /** Two-channel (BC5) normal maps' z rebuilt; BC5 packaging of normals. */
+  export const BC5_NORMALS_MINOR: number;
+  /** Clustered point and spot lights (up to 64 a frame). */
+  export const CLUSTERED_LIGHTS_MINOR: number;
+  /** `renderer.colorLut`. */
+  export const COLOR_LUT_MINOR: number;
+  /** `CompressedArrayTexture` and KTX2 texture arrays. */
+  export const COMPRESSED_ARRAYS_MINOR: number;
+  /** Projected decals and materials' `receiveDecals`. */
+  export const DECALS_MINOR: number;
+  /** The distortion material. */
+  export const DISTORTION_MINOR: number;
+  /** `GLTFLoader`'s block-compressed (`KHR_texture_basisu`) images. */
+  export const GLTF_COMPRESSED_MINOR: number;
+  /** Lights in material hooks, and texture uniforms' color spaces (sRGB
+   * textures sampled as linear). */
+  export const HOOK_ACCESS_MINOR: number;
+  /** `bakeSkinnedAnimations` and `InstancedSkinnedMesh`. */
+  export const INSTANCED_SKINNING_MINOR: number;
+  /** sRGB views leave the runtime's interface room (opening the menu never
+   * changes how the game's frames draw). */
+  export const INTERFACE_ROOM_MINOR: number;
+  /** JPEG images. */
+  export const JPEG_IMAGES_MINOR: number;
+  /** `SphericalHarmonics3` and `LightProbe`. */
+  export const LIGHT_PROBE_MINOR: number;
+  /** Particle flipbooks' frames and queued bursts. */
+  export const PARTICLE_FLIPBOOK_MINOR: number;
+  /** `main_light_shadow` and `renderer.post.texture` in post programs. */
+  export const POST_ACCESS_MINOR: number;
+  /** `renderer.sceneDepth` at full precision (`renderer.sceneDepthPrecision`). */
+  export const SCENE_DEPTH_PRECISION_MINOR: number;
+  /** Vertex hooks' `skin_index` and `skin_weight`. */
+  export const SKIN_ATTRIBUTES_MINOR: number;
+  /** The spot shadow atlas. */
+  export const SPOT_SHADOW_ATLAS_MINOR: number;
+  /** WebAssembly games' entry module. */
+  export const WASM_ENTRY_MINOR: number;
+
+  // -- Host API 1.44's minors (since API_MINOR 44) ----------------------------
+  // Each is 44 for games declaring engine.minor=44 or later and undefined
+  // for older games, feature-detected as 1.43's are.
+  //
+  // Migrating to 1.44 (raising engine.minor from 43 to 44):
+  // - Hooks on glTF meshes see glTF's UVs as written (PHYSICAL_MATERIAL_MINOR:
+  //   GLTFLoader no longer turns v into 1 - v, and its textures have flipY
+  //   false, as in three.js r185). A material hook or ShaderMaterial that
+  //   samples its own texture (TextureLoader, canvas, DataTexture) at s.uv
+  //   on such a mesh reads it upside down. Sample at vec2f(uv.x, 1.0 - uv.y),
+  //   or set flipY false and let a built-in map read it. This covers every
+  //   s.uv sample on a glTF mesh (the file's own maps passed as uniforms too)
+  //   and anything derived from uv.y: dpdx/dpdy tangent frames, v scrolling,
+  //   gradients over v. The file's built-in maps and the engine's own
+  //   geometries are unaffected.
+  // - InstancedSkinnedMesh.setAnimationAt writes custom slot 3's w as
+  //   2 + the instance index (1.43 wrote 1); a hook expecting 1 needs updating.
+  // - renderer.toneMappingExposure applies before renderer.colorLut's lookup
+  //   (LUT_EXPOSURE_MINOR, unless toneMapping is NoToneMapping): take any
+  //   exposure baked into the table out of it, or set the exposure to 1.
+  // - Unchanged: an untagged (NoColorSpace) texture uniform reads as stored
+  //   at every minor; a hook's own srgb_to_linear decodes it once.
+  // - Web: engines 1.44 to 1.48 draw in browsers with WebGPU alone, at every
+  //   minor (no WebGL 2 fallback); without WebGPU the game shows its
+  //   cannot-draw page. The 1.49 runtime falls back to WebGL 2 again at
+  //   every minor (nothing changes where WebGPU works). Native builds are
+  //   unchanged.
+  /** Actions sharing a key, and actions with no default key
+   * (`starhermit:input`'s Actions). */
+  export const BINDINGS_MINOR: number;
+  /** `starhermit:scene`'s lens: `renderer.bokeh`, `renderer.lens` and
+   * `renderer.sensorNoise`. */
+  export const LENS_EFFECTS_MINOR: number;
+  /** `renderer.toneMappingExposure` applied before `renderer.colorLut`'s
+   * lookup (unless `toneMapping` is `NoToneMapping`). */
+  export const LUT_EXPOSURE_MINOR: number;
+  /** `starhermit:scene`'s physical materials (iridescence, transmission,
+   * sheen, specular, anisotropy, image environments as r185's cube UV,
+   * GLTFLoader's KHR_materials_* extensions). */
+  export const PHYSICAL_MATERIAL_MINOR: number;
+  /** `usage().renderTargets` and `budgets().renderTargets`, and engine
+   * modules that run on without the render targets they are refused during
+   * their frame steps (a GPU emitter on the CPU; see `Usage.renderTargets`)
+   * where older games' frame steps threw. */
+  export const RENDER_TARGET_BUDGET_MINOR: number;
+  /** `starhermit:scene`'s `renderer.underwater`, and starhermit:water's
+   * surfaces seen from below. */
+  export const UNDERWATER_MINOR: number;
+  /** Material programs' array uniforms (Float32Array, arrays of numbers,
+   * vectors and colours) and starhermit.h's `uniform_set` of any length. */
+  export const UNIFORM_ARRAYS_MINOR: number;
+  /** Material hooks' access as 1.44 fixes it: a LightProbe's slots give
+   * `punctual_light` no light (older games read them as a point light).
+   * (An sRGB-tagged texture uniform reading decoded where the renderer has
+   * no room for its sRGB view is a runtime 1.44.0 fix for every minor from
+   * 43, not gated by this.) */
+  export const HOOK_ACCESS_FIXES_MINOR: number;
+  /** WebAssembly games' module_call and module_call_async follow dotted
+   * names ("recording.request"), called on the object holding them. */
+  export const WASM_ENTRY_CALLS_MINOR: number;
+  /** `starhermit:scene`'s InstancedSkinnedMesh bone overrides
+   * (`setBoneOverrideJoints`, `setBoneOverrides`, `setBoneOverrideAt`,
+   * `clearBoneOverrides`). */
+  export const INSTANCED_BONE_OVERRIDES_MINOR: number;
+  /** KTX2 files of up to 22.3 MiB (a 4096² BC7 image with its full mip
+   * chain): `TextureLoader`'s packaged `<image>.ktx2`, `KTX2Loader`'s files
+   * and `.layers` arrays. Older games' KTX2 files hold 16 MiB, as every
+   * package file read; past the limit a packaged one is left for its
+   * image, with a console warning naming its size and the limit. */
+  export const LARGE_KTX2_MINOR: number;
+  /** `imageUsage()`: the images the image budget counts, one by one; and
+   * render checks print the largest held at the peak. */
+  export const IMAGE_USAGE_MINOR: number;
+
+  // -- Host API 1.46's minors (since API_MINOR 46) ----------------------------
+  // Each is 46 for games declaring engine.minor=46 or later and undefined
+  // for older games. Raising engine.minor from 45 to 46 changes nothing a
+  // game does not ask for.
+  /** `starhermit:scene`'s `VideoTexture`: WebM VP8 video (Opus or Vorbis
+   * sound) played onto a texture. */
+  export const VIDEO_TEXTURE_MINOR: number;
+
+  // -- Host API 1.45's minors (since API_MINOR 45) ----------------------------
+  // Each is 45 for games declaring engine.minor=45 or later and undefined
+  // for older games, feature-detected as 1.44's are. Raising engine.minor
+  // from 44 to 45 changes nothing a game does not ask for, except what
+  // passes write into HalfFloatType render targets
+  // (HALF_FLOAT_UNCLAMPED_MINOR: unclamped, as three.js).
+  /** `starhermit:scene`'s `LodBudget` and `renderer.lodBudget`: a
+   * scene-wide triangle budget over LODs and InstancedMesh levels. */
+  export const LOD_BUDGET_MINOR: number;
+  /** `starhermit:audio`'s `filters` on `play` and `stream` and
+   * `setFilters` on sounds and streams: clips through the audio
+   * context's nodes on their way to their bus. */
+  export const AUDIO_CLIP_FILTERS_MINOR: number;
+  /** `starhermit:audio`'s `createWaveShaper()` and `WaveShaperNode` (a
+   * curve, 2x and 4x oversampling) on the context and offline contexts. */
+  export const WAVE_SHAPER_MINOR: number;
+  /** `renderer.bloom`'s `prefilter: "urp"` and `knee` (Unity URP's
+   * soft-knee prefilter; the default stays three.js's high pass). */
+  export const BLOOM_PREFILTER_MINOR: number;
+  /** `imageUsage()` entries' `label` (where an image the game made was
+   * made: its class or the engine's maker) and names from a texture's
+   * `name`. */
+  export const IMAGE_LABELS_MINOR: number;
+  /** `starhermit:scene`'s `BakedSkinnedAnimations.fromMatrices`: baked
+   * animations from bone matrix tables the game holds. */
+  export const BAKED_MATRIX_TABLES_MINOR: number;
+  /** An InstancedSkinnedMesh uploads its baked animations' texture when
+   * the game changed its data and set `needsUpdate` (before, the bake's
+   * first upload stayed). */
+  export const BAKED_TEXTURE_UPDATE_MINOR: number;
+  /** Vertex hooks' `Vertex.bind_position`: the position before skinning. */
+  export const HOOK_BIND_POSITION_MINOR: number;
+  /** InstancedSkinnedMesh's per-instance root translation offsets
+   * (`setRootOffsets`, `setRootOffsetAt`) beside its bone overrides. */
+  export const INSTANCED_ROOT_OFFSETS_MINOR: number;
+  /** The ray-traced tier traces materials with `hooks` (see
+   * `GraphicsSetting`): their lighting reads the traced shadows, and those
+   * whose vertex hook (if any) leaves positions alone and without `discard`
+   * are traced casters. Only frames on
+   * the tier change. */
+  export const HOOKED_RAY_TRACING_MINOR: number;
+  /** `HalfFloatType` render targets are written unclamped (negative
+   * values, values past 1 and a custom material's alpha as written), as
+   * three.js's and as `FloatType` targets are since API_MINOR 34. Frames
+   * drawing such values into them change at 45. */
+  export const HALF_FLOAT_UNCLAMPED_MINOR: number;
+  /** A static (`movable = false`) InstancedMesh stays static when its
+   * instances change (`setMatrixAt`, `setColorAt`): only its own transform
+   * moving promotes it. */
+  export const STATIC_INSTANCES_MINOR: number;
+  /** `starhermit:ui`'s `rectOf`, `hitTest` and `focusedId`: questions about
+   * the last frame laid out, answered on replayed (`ui.retain`) frames too. */
+  export const UI_QUERIES_MINOR: number;
+  /** `renderer.contactShadows` no longer shadow the surface they march
+   * from: lit rounded surfaces keep their light (no hard straight-edged
+   * dark patches), surfaces facing away from the light are left alone,
+   * and real contacts still darken. Only frames with contact shadows
+   * change. */
+  export const CONTACT_SHADOW_FIX_MINOR: number;
+  /** Vendor upscalers (Windows' native runtime; Linux's, AMD FSR 3.1 and
+   * NVIDIA DLSS/DLAA on Vulkan, from 1.47) in place of the temporal
+   * anti-aliasing resolve;
+   * `stats().upscaler` and `upscalerMode`. */
+  export const UPSCALERS_MINOR: number;
+  /** Frame generation through the upscaler's vendor (Windows' native
+   * runtime on Direct3D 12; Linux's on Vulkan from 1.47): Options › Graphics › Frame generation, and
+   * `stats().frameGeneration`, `generatedFrames` and `realFrames`. */
+  export const FRAME_GENERATION_MINOR: number;
+  /** `starhermit:scene`'s shared Alembic playback: `AlembicCache.clone()`,
+   * `timeOffset`, `alembicUsage()`, a path loaded twice shared, and 256
+   * caches (32 before). */
+  export const ALEMBIC_INSTANCES_MINOR: number;
+
+  // -- Host API 1.46's minors (since API_MINOR 46) ----------------------------
+  // Each is 46 for games declaring engine.minor=46 or later and undefined
+  // for older games: feature-detect through a namespace import.
+  /** `renderer.motionBlur` (starhermit:scene): per-object, velocity-based
+   * motion blur, and Options › Graphics › Motion blur
+   * (`sh.presentation.motionBlur`). */
+  export const MOTION_BLUR_MINOR: number;
+  /** Dynamic resolution keeps the scene's buffers at the largest render
+   * scale's size and draws each frame into their top left; a post
+   * program reads the scene through `scene_color`, `scene_depth` and
+   * `scene_velocity` (its bindings are larger than the scene there). */
+  export const RENDER_EXTENT_MINOR: number;
+  /** `engine.pipelines=async` in starhermit.txt: in browsers a batch whose
+   * pipeline is still being made is left out of its frames until it is
+   * ready, rather than the page waiting (native runtimes draw as before). */
+  export const PIPELINES_ASYNC_MINOR: number;
+  /** `renderer.compileAsync(scene, camera, target?)`: a promise that
+   * settles once the pipelines a pass into a render target would draw
+   * with are made (Vulkan on a background thread, WebGPU asynchronously),
+   * drawing nothing. */
+  export const COMPILE_ASYNC_MINOR: number;
+  /** `renderer.bloom`'s `prefilter: "urp"` takes URP's threshold as a URP
+   * volume sets it (gamma, converted as Unity's `Mathf.GammaToLinearSpace`)
+   * and URP's knee, half the converted threshold. */
+  export const URP_BLOOM_GAMMA_MINOR: number;
+  /** `renderer.bloom`'s `model: "urp"`: Unity URP's whole bloom (its
+   * prefilter, mip pyramid, scatter upsampling and uber composite) with its
+   * Bloom volume's settings. */
+  export const URP_BLOOM_MODEL_MINOR: number;
+  /** `imageUsage()` labels the images the engine makes for the game's
+   * drawing (`ImageBitmap` with its file, `OffscreenCanvas`, `ui skin`,
+   * `lookup table`, `VideoTexture`, `ui style image`). */
+  export const ENGINE_IMAGE_LABELS_MINOR: number;
+  /** `renderer.contactShadows` leave a smooth but coarsely tessellated
+   * surface (a heightfield) alone under a low sun: no whole triangles
+   * darkened beside lit ones; what stands on a surface still casts them.
+   * Only frames with contact shadows change. */
+  export const CONTACT_SHADOW_FACETS_MINOR: number;
+  /** `starhermit:platform`'s `guest()`: the client-local nickname the
+   * StarHermit client gave a signed-out player (unverified, not unique;
+   * never an identity). */
+  export const GUEST_NICKNAME_MINOR: number;
+  /** `engine.stats().wasm`: each WebAssembly module the game instantiated,
+   * `"native"` (ahead-of-time compiled) or `"interpreted"`. */
+  export const WASM_STATS_MINOR: number;
+
+  // -- Host API 1.47's minors (since API_MINOR 47) ----------------------------
+  // Each is 47 for games declaring engine.minor=47 or later and undefined
+  // for older games: feature-detect through a namespace import. Raising
+  // engine.minor from 46 to 47 changes what WaterMaterial's ripples show.
+  /** `starhermit:water`'s `WaterMaterial` (and `Pond`) bends what is seen
+   * through the water with the wind's capillary ripples (its `refraction`
+   * option): the bed and what swims over it move as the ripples run.
+   * Before, the ripples' slope moved them by under a pixel. */
+  export const WATER_REFRACTION_MINOR: number;
+
+  // -- Host API 1.48's minors (since API_MINOR 48) ----------------------------
+  // Each is 48 for games declaring engine.minor=48 or later and undefined
+  // for older games: feature-detect through a namespace import. Raising
+  // engine.minor from 47 to 48 changes nothing a game does not ask for.
+  /** `MeshPhysicalMaterial`'s subsurface scattering (an engine extension:
+   * `subsurface`, `subsurfaceColor`, `subsurfaceRadius`,
+   * `subsurfaceRadiusScale`, `subsurfacePostScatter`,
+   * `subsurfaceTransmission`, `subsurfaceMethod`) and `renderer.subsurface`. */
+  export const SUBSURFACE_MINOR: number;
+  /** The ray-traced graphics level traces skinned meshes (their traced
+   * shadows, and the subsurface thickness's rays see them) and lets the
+   * thickness rays see subsurface materials with transmission that cast no
+   * shadow; before it skinned meshes cast through the shadow maps there. */
+  export const RAY_TRACED_SKIN_MINOR: number;
+  /** `stats().deviceResets`: the times the graphics backend was made
+   * again, each giving render targets back cleared. */
+  export const DEVICE_RESETS_MINOR: number;
+  /** `starhermit:weather`'s 2D cloud dome lit as the volumetric march
+   * lights the clouds (no brightness jump as the march takes over). */
+  export const CLOUD_DOME_LIGHT_MINOR: number;
+  /** `generateLods`' `lockBorders: false`. */
+  export const LOD_OPEN_BORDERS_MINOR: number;
+  /** `generateLods`' `impostor`. */
+  export const LOD_IMPOSTOR_MINOR: number;
+  /** `stats().gpu` without GPU timestamps, and `gpu.approximate`. */
+  export const GPU_APPROX_MINOR: number;
+  /** `starhermit:water`'s `WaterMaterial.refractTransparents`: the
+   * transparent objects beyond the water's surface (below it seen from
+   * above) draw before the water, which refracts and absorbs them as it
+   * does the bed. */
+  export const WATER_TRANSPARENTS_MINOR: number;
+  /** Screen-space reflections, illumination and ambient occlusion leave
+   * out the pixels a water surface covers (`WaterMaterial`, or a blended
+   * or depth-write-free `distortion` ShaderMaterial): the bed's
+   * reflections of what stands over it no longer lie over the water as a
+   * second, sharp copy. */
+  export const WATER_SCREEN_COVER_MINOR: number;
+  /** `starhermit:water`'s `WaterMaterial.ior` and `physicalRefraction`:
+   * the eye's ray refracted by Snell's law about the surface's normal and
+   * followed to what lies beyond, absorbed along that path. */
+  export const WATER_PHYSICAL_REFRACTION_MINOR: number;
+  /** Cached shadow cascades (`shadow.cascades.cached`) tell one node's
+   * several casters apart (a material array's parts, an `InstancedMesh`'s
+   * levels of detail), so such a node standing still keeps the cached
+   * layer (older games' cascades fit and draw again every frame). */
+  export const SHADOW_CASTER_PARTS_MINOR: number;
+  /** `starhermit:volume` follows mjurczyk/openvdb 0.29's render side:
+   * frame lighting's froxel slices fit the visible volumes, its temporal
+   * history is reprojected between slices, its world grid has mips (neural
+   * scattering's inputs read in the network's order, `"multi-scale"`
+   * scattering), points and spots scatter more than once; `mipmapFilter`,
+   * `volumeMediumPresets`/`volumeMediumOptions`; and a game at 48 gets the
+   * dual-lobe phase, spectral media, no jitter and 8³ emission probes as
+   * Graphics defaults. */
+  export const VOLUME_OPENVDB_48_MINOR: number;
+  /** Direct3D 12 compiles the game's programs (custom materials', the
+   * prelude's, post programs) with DXC as shader model 6.0 rather than
+   * with fxc: a cold start compiles them in seconds instead of minutes;
+   * a few hash-based patterns round as Vulkan's drivers do more often. */
+  export const DXC_PROGRAMS_MINOR: number;
+  /** A `ShaderMaterial` fragment returning a struct of outputs may add a
+   * member `world: vec3f` (no attribute): the world point it shows, whose
+   * depth (the depth buffer, the depth prepass, `renderer.sceneDepth`) and
+   * fog the fragment then has, e.g. a surface ray-traced inside a box. */
+  export const FRAGMENT_DEPTH_MINOR: number;
+  /** `starhermit:volume`'s `LevelSetMesh`, `LevelSetSurface`,
+   * `VolumePoints` and `VolumeWvdbGeometryLoader`: level sets and point
+   * grids (`.vdb` and WebVDB version 2) as geometry. */
+  export const VOLUME_GEOMETRY_48_MINOR: number;
+  /** Metal (macOS) clears a half-float render target to the colour the
+   * pass gives, as every other backend does: an `unclamped` target
+   * cleared to 0.5 holds 0.5 (older games' Metal clears stay
+   * sRGB-decoded, 0.214). */
+  export const METAL_TARGET_CLEAR_MINOR: number;
+  /** A render target (or 3D texture) disposed in the frame that drew
+   * into it keeps that frame's passes, slice copies and updates, so a
+   * pass later in the frame that samples it reads what was drawn, as in
+   * three.js (older games' passes went with the target). */
+  export const DISPOSE_AFTER_PASSES_MINOR: number;
+  /** `starhermit:sky`'s stars as crisp points found per pixel at the
+   * pixel's footprint (steady under temporal anti-aliasing, a smooth glow
+   * where the resolution is too coarse), the dome drawn over a
+   * `background: true` sky's map too, and `SkyAtmosphereOptions.twinkle`. */
+  export const PROCEDURAL_STARS_MINOR: number;
+
+  // -- Host API 1.49's minors (since API_MINOR 49) ----------------------------
+  // Each is 49 for games declaring engine.minor=49 or later and undefined
+  // for older games: feature-detect through a namespace import. Raising
+  // engine.minor from 48 to 49 changes nothing a game does not ask for.
+  /** `starhermit:water`'s physical refraction keeps what stands in front
+   * of the refracted ray out of it: a point of the ray hidden behind
+   * something nearer (a fish, a stalk) is not taken as what the ray finds,
+   * and where none of the steps is in sight the ray is followed back to
+   * where it went out of sight, so the bed beside a fish shows there, not
+   * the fish's edge stretched over it (1.48's dark crescents). */
+  export const WATER_REFRACTION_EDGES_MINOR: number;
+  /** `starhermit:volume` closes host API 1.48's gaps: `LevelSetSurface`
+   * casts shadows, takes the environment's light and gives the normal
+   * prepass its traced normals; `.vdb` vec3 grids are read and baked;
+   * "multi-scale" multiple scattering lights point and spot lights too. */
+  export const VOLUME_49_MINOR: number;
+  /** A hooked material whose `defines` hold `shSurfaceDepth: true` draws
+   * the point its surface hook gives (`Surface.world` and `normal`: a
+   * surface traced inside its mesh) with that point's depth in every pass:
+   * lit as its material is, in the depth prepass, the shadow maps and the
+   * normal prepass; hooks have `fn pass_eye() -> vec4f`, the point (w 1)
+   * or direction (w 0) the pass looks from, the light's in a shadow pass.
+   * Such a material's motion, and a `ShaderMaterial` `world` output's
+   * (`FRAGMENT_DEPTH_MINOR`), is the camera's at its depth. */
+  export const FRAGMENT_DEPTH_PASSES_MINOR: number;
+  /** Material hooks read the game's clock: `fn frame_time() -> f32`, the
+   * seconds of game time since the first frame (`frame().time` in the
+   * frame drawn, not wrapped), and `fn frame_delta() -> f32`
+   * (`frame().delta`), in every hook (a `ShaderMaterial`'s too), both
+   * stages and every pass (lit, shadow maps, depth and normal prepasses);
+   * see `starhermit:scene`'s hooks. */
+  export const HOOK_TIME_MINOR: number;
+  /** A scene's sync reads a geometry that several objects share once a
+   * sync, as it reads a shared material or texture: the first object to
+   * use it in the walk gives its mesh to the others. Script that runs
+   * during the walk (a getter, an `onUpload` callback) and changes a
+   * geometry an object already used is seen at the next sync, not by the
+   * objects after it in that walk. */
+  export const GEOMETRY_ONCE_MINOR: number;
+  /** A scene's sync reads a still object's (`movable = false`) transform
+   * only once the game says it moved: `matrixWorldNeedsUpdate = true`,
+   * `updateMatrix()`, `updateMatrixWorld()`, being added to a parent (see
+   * `starhermit:scene`'s `Object3D.movable`). */
+  export const STATIC_SYNC_MINOR: number;
+  /** A game declares its own settings for the runtime's Options menu in
+   * starhermit.txt (`engine.option.*`), shown beside the engine's as a
+   * Rust game's own are; `starhermit:storage`'s {@link options} reads
+   * them (see there). */
+  export const GAME_OPTIONS_MINOR: number;
+  /** A game caps its own frame rate: {@link setTargetFps} (a phone level
+   * holding a steady 30 rather than frames straddling 33 and 50 ms). */
+  export const FRAME_CAP_MINOR: number;
+  /** `renderer.contactShadows.faceAngle: [min, max]` (degrees; [20, 30]
+   * by default, as at 46): how far a surface in the march's way must turn
+   * from the pixel's before it starts (`min`) and fully (`max`) casts. */
+  export const CONTACT_SHADOW_FACE_ANGLE_MINOR: number;
+  /** OpenGL ES and Metal blend a baked skin's joints once a pass, as
+   * Vulkan and Direct3D 12 do; older games keep 1.48's vertex stages
+   * there, blending per vertex. */
+  export const SKIN_PREBLEND_GLES_METAL_MINOR: number;
+
+  // -- Host API 1.50's minors (since API_MINOR 50) ----------------------------
+  // Each is 50 for games declaring engine.minor=50 or later and undefined
+  // for older games: feature-detect through a namespace import.
+  /** A custom program's mesh whose sixth texture on is a 3D texture (a
+   * `VolumeEffects` grid) draws no motion vectors of its own under
+   * temporal anti-aliasing, motion blur or an upscaler: the camera's
+   * motion stands in, on every backend (OpenGL ES and browsers did so
+   * already; Vulkan, Direct3D 12 and Metal read the 3D texture as 2D). */
+  export const VELOCITY_VOLUME_SKIP_MINOR: number;
+  /** `starhermit:scene`'s `Object3D.motionVectors` ("object", "camera" or
+   * null to inherit): an object moving with the camera alone in the
+   * motion vectors (Unity's `MotionVectorGenerationMode.Camera`). */
+  export const MOTION_VECTORS_MINOR: number;
+  /** `Object3D.motionScale` and `InstancedMesh.setMotionScaleAt`: the
+   * share of its own motion an object's (or an instance's) motion vectors
+   * take. */
+  export const MOTION_SCALE_MINOR: number;
+  /** `renderer.motionBlur`'s `camera` (false: the camera's motion does not
+   * blur; HDRP's `cameraMotionBlur`). */
+  export const MOTION_BLUR_CAMERA_MINOR: number;
+  /** `renderer.motionBlurActive` and `preferences().motionBlur`: the game
+   * is told when its motion blur draws. */
+  export const MOTION_BLUR_ACTIVE_MINOR: number;
+
+  // -- Host API 1.51's minors (since API_MINOR 51) ----------------------------
+  // Each is 51 for games declaring engine.minor=51 or later and undefined
+  // for older games: feature-detect through a namespace import.
+  /** A finger's swipe in `ui.scrollArea` flings the content on with
+   * momentum until it runs out (it slows as exp(-2t), stopping below
+   * 20 px/s or at an end; a press, the wheel or `scrollTo` stops it, and a
+   * finger catching it clicks nothing). Before it a release glides 0.3 s
+   * of the drag's speed further. */
+  export const FLING_MOMENTUM_MINOR: number;
+  /** `engine.movement=walk`, `fly` or action names in starhermit.txt add
+   * the engine's movement actions (`move_forward`, `move_back`,
+   * `move_left`, `move_right`, `move_up`, `move_down`, `move_fast`) after
+   * the game's, under a "Movement" group, bound to WASD and the arrow
+   * keys, Space/E up, C/Q/Ctrl down and Shift fast (the left stick, the
+   * right and left triggers and the left stick's press on a gamepad) and
+   * rebound by the player in Options › Controls; `starhermit:controls`'
+   * `MOVEMENT_ACTIONS`, `WALK_ACTIONS` and `readMovement`. */
+  export const MOVEMENT_ACTIONS_MINOR: number;
+  /** `stats()`' `frameP50Ms`, `frameP95Ms`, `frameP99Ms`,
+   * `framesOver33Ms`, `framesOver50Ms` and `frameWindow`. */
+  export const FRAME_PERCENTILES_MINOR: number;
+  /** The game's Options-menu settings (`engine.option.*`) take their words
+   * from its string tables: `engine.strings=<file>` names the JSON files
+   * the game loads with `strings.load`, and `.label.key=`,
+   * `.choice.<value>.key=`, `.tip.key=` and `.category.key=` name
+   * messages in them, shown in the player's language through the same
+   * fallback chain as `strings`, the manifest's words last. */
+  export const OPTION_STRINGS_MINOR: number;
+  /** `openMenu({ tab })` opens the Options menu at that tab. */
+  export const MENU_TAB_MINOR: number;
+  /** `starhermit:storage`'s `saves.conflict()` and `saves.resolve(answer)`:
+   * a save conflict read on any frame and answered without a listener (a
+   * WebAssembly game's callbacks return nothing to the engine), and
+   * `byteSize` on every save. */
+  export const SAVE_RESOLVE_MINOR: number;
+  /** `saves.save` takes bytes (a `Uint8Array`) and `compress: "gzip"`,
+   * kept as a file of the save's archive. */
+  export const SAVE_BYTES_MINOR: number;
+  /** `stats().backend`: the graphics API drawing the game's frames. */
+  export const STATS_BACKEND_MINOR: number;
+  /** `starhermit:scene`'s `renderer.lens.lift` (`LensSettings.lift`): the
+   * shown image's shadow floor raised toward a colour after the output. */
+  export const LENS_LIFT_MINOR: number;
+  /** `renderer.bokeh.autofocus`'s `distance` and `target`: the game's
+   * subject in place of the depth probe, with the autofocus's smoothing. */
+  export const AUTOFOCUS_HINT_MINOR: number;
+  /** Subsurface scattering's screen-space pass leaves out the pixels a
+   * water surface covers (a `WaterMaterial`, a `distortion`
+   * ShaderMaterial), as screen-space reflections do since API_MINOR 48:
+   * a material under the water no longer has its scattered light laid over
+   * the water's refracted image. */
+  export const SUBSURFACE_WATER_COVER_MINOR: number;
+  /** `starhermit:scene`'s `MeshStandardMaterial.underwater` (and
+   * `MeshPhysicalMaterial`'s): the in-water light of `renderer.underwater`'s
+   * water on a material seen from above the surface or below it. */
+  export const MATERIAL_UNDERWATER_MINOR: number;
+  /** `starhermit:scene`'s `MeshPhysicalMaterial.tissueFallback`: thin
+   * tissue (translucency, subsurface) drawn through the engine's cheap
+   * fallback at the phone graphics levels. */
+  export const TISSUE_FALLBACK_MINOR: number;
+  /** Allied drop-in: `engine.drop_in=allies` in starhermit.txt (with
+   * `engine.capabilities=platform`), `starhermit:platform`'s `allies`
+   * (`launchRoom()`, `join()`), rooms' `alliesMayJoin` and their sockets'
+   * `allyJoined` / `allyLeft` events. */
+  export const ALLY_DROP_IN_MINOR: number;
+  /** A `GPUParticleEmitter` comes back from a new graphics backend
+   * (`stats().deviceResets`: a recovered device loss, the Ray traced tier
+   * moving to another graphics API) with the particles it had, continuous
+   * (`rate`) and burst emitters alike, as an uninterrupted run shows them;
+   * older games' emitters lose them (see `deviceResets`). */
+  export const PARTICLE_RESET_MINOR: number;
+
+  // -- Host API 1.52's minors (since API_MINOR 52) ----------------------------
+  // Each is 52 for games declaring engine.minor=52 or later and undefined
+  // for older games: feature-detect through a namespace import.
+  /** In browsers a mouse button pressed or released while another is held
+   * (a chord: right pressed while left is down) reaches the game as its own
+   * press or release, as native windows report it; older games hear the
+   * first press and the last release of a chord only. */
+  export const MOUSE_CHORDS_MINOR: number;
+  /** Voice chat carries AI crew talkers (synthetic players' allies that
+   * speak through their owner's connection): `voice.status()`'s
+   * participants list them as talkers of their own with `ai: true` and
+   * `ownerUserId`, and every participant has both fields. Mute and volume
+   * work on them as on anyone. */
+  export const CREW_VOICE_MINOR: number;
+  /** The agent interface for AI crew (`engine.agents=allies`, which needs
+   * `engine.drop_in=allies`): `starhermit:platform`'s `agents` (the
+   * player's crew seats, their tools and observations, their checked
+   * actions) and a room socket's `crewJoined` / `crewLeft`. */
+  export const AGENTS_MINOR: number;
+  /** `renderer.underwater.resolution` (`"auto"`, `"full"` or `"half"`):
+   * the march at half resolution, brought back by a depth-aware upsampling
+   * so near edges keep their own fog (`"auto"`, the default: half below the
+   * galactic level). */
+  export const UNDERWATER_HALF_MINOR: number;
+  /** Under water, a ray leaving through the surface sees, as far as the
+   * surface reflects it (all of it beyond the critical angle), the light
+   * the water scatters along the reflected ray with `renderer.underwater`'s
+   * own sky, sun, phase and shafts, in place of WaterMaterial's deep
+   * colour: the band above the horizon meets the marched light below it. */
+  export const UNDERWATER_HORIZON_MINOR: number;
+  /** The light the surface's focusing gathers into its columns or takes
+   * from them (zero on average) also scatters toward the eye with at least
+   * the isotropic phase: light shafts read in side views under a high sun,
+   * no light is added on average, and toward the sun nothing changes. */
+  export const UNDERWATER_SHAFTS_MINOR: number;
+
+  // -- Host API 1.53's minors (since API_MINOR 53) ----------------------------
+  // Each is 53 for games declaring engine.minor=53 or later and undefined
+  // for older games: feature-detect through a namespace import.
+  /** Hosted AI crew runners: crew members whose agents the platform runs
+   * take seats beside the local runner's, relayed over the player's own
+   * room socket. `starhermit:platform`'s `agents` is unchanged: hosted
+   * seats come in `seats()`, `onSeats`, `crewJoined` and `onAction` as
+   * local ones do, under the same checks and paces. */
+  export const HOSTED_AGENTS_MINOR: number;
+  /** On the browser's WebGL 2 fallback a baked skin's joints
+   * (InstancedSkinnedMesh) are blended once a pass, as OpenGL ES blends
+   * them, not in every vertex stage; older games' WebGL 2 frames blend per
+   * vertex as before. */
+  export const WEBGL2_SKIN_BLEND_MINOR: number;
+  /** On the browser's WebGL 2 fallback the scene depth is made from a
+   * single-sampled window pass's own depth where its order allows it (as
+   * WebGPU and native backends make it since 1.49), not by a second pass
+   * over the opaque batches; older games' WebGL 2 frames keep that pass. */
+  export const WEBGL2_SCENE_DEPTH_MAIN_MINOR: number;
+  /** On the browser's WebGL 2 fallback a frame whose window pass needs a
+   * program the driver is still compiling is held (the canvas keeps the
+   * last whole frame, as WebGPU's does; a capture of a held frame reads
+   * that one) while the page and the game go on; older games' pages wait
+   * for the compile as before. */
+  export const WEBGL2_FRAME_HOLD_MINOR: number;
+  /** In a browser whose WebGPU adapter is a software one (SwiftShader,
+   * llvmpipe, a fallback adapter) the game draws with WebGL 2 where WebGL
+   * 2's renderer is the GPU; older games keep WebGPU there. */
+  export const WEBGL2_OVER_SOFTWARE_WEBGPU_MINOR: number;
+
+  // -- Host API 1.54's minors (since API_MINOR 54) ----------------------------
+  // Each is 54 for games declaring engine.minor=54 or later and undefined
+  // for older games: feature-detect through a namespace import.
+  /** The player's AI crew (`starhermit:platform`'s `agents`) is held to the
+   * game's engine.agents.max: offers past it are refused rather than left
+   * waiting, and the player's crew voice talkers follow the same max;
+   * older games' crew is refused only past 3. */
+  export const CREW_MAX_CAP_MINOR: number;
+  /** `voice.status`'s participants listed while the room's connection
+   * opens carry their own mute and AI crew marks (`ai`, `ownerUserId`),
+   * and AI crew members are not listed without crew voice; older games'
+   * are listed by name only until the room's roster comes. */
+  export const VOICE_REST_ROSTER_MINOR: number;
+  /** A game's restart unseats the player's AI crew and drops the crew
+   * actions and voice statuses the old game had not read; older games'
+   * crew stays seated and those events reach the restarted game. */
+  export const RESTART_CREW_RESET_MINOR: number;
+  /** The WebGL 2 fallback links the scene depth's program again on a
+   * restored context; older games' restored contexts keep the lost
+   * one's. */
+  export const WEBGL2_RESTORE_SCENE_DEPTH_MINOR: number;
+
+  // -- Host API 1.55's minors (since API_MINOR 55) ----------------------------
+  // Each is 55 for games declaring engine.minor=55 or later and undefined
+  // for older games: feature-detect through a namespace import.
+  /** With `engine.pipelines=async`, more of a frame stops waiting for
+   * pipelines: in browsers the window pass's velocity copies and built-in
+   * normal prepass are made asynchronously and left out until made (as
+   * its lit, shadow and mask pipelines are since 1.46), and on Direct3D 12
+   * a window pass leaves out the batches whose programs' stages are still
+   * compiling (compiling them first) or whose pipelines are being made
+   * (off the frame) rather than waiting, so frames keep presenting; in
+   * browsers on WebGPU a frame whose post steps' pipelines are still being
+   * made is held (the canvas keeps the frame before) for at most two
+   * seconds in a row. Passes into render targets still make what they draw
+   * with as they draw at every minor, unless the game marks the target
+   * (`ASYNC_TARGETS_MINOR`). And, whatever `engine.pipelines` says,
+   * `renderer.compileAsync` makes everything its pass draws with in
+   * browsers and on Direct3D 12, and without a render target the window's
+   * passes' (with the passes a `SkyAtmosphere` or a `VolumeEffects` in the
+   * scene draws into its own targets). With `engine.pipelines=async` the
+   * engine modules' own passes wait for their pipelines off the frame too:
+   * a sky starts once its tables' are made (haze, a background and the
+   * environment once theirs are), the clouds take a tier once its passes'
+   * are, foliage stands still until the wind field's are, the volumes'
+   * noise bakes from then, and a member `VolumeLayer` leaves members out
+   * as the window's passes do. Older games wait for those
+   * pipelines as 1.54 did. */
+  export const PIPELINES_OFF_FRAME_MINOR: number;
+  /** `starhermit:controls` has `TransformGizmo`: handles drawn over an object
+   * that the mouse or a finger drags to move, turn or scale it. */
+  export const TRANSFORM_GIZMO_MINOR: number;
+  /** A `VolumeEffect`'s `visible` is the game's: `VolumeEffects.update` no
+   * longer writes it, and a hidden effect is drawn in neither lighting
+   * mode. Older games' `update` writes it each frame. */
+  export const VOLUME_VISIBLE_MINOR: number;
+  /** Render targets take `asyncPipelines`: with `engine.pipelines=async`,
+   * passes into a target marked so leave out the batches whose pipelines
+   * are still being made, as window passes do, rather than waiting for
+   * them. An unmarked target draws whole. */
+  export const ASYNC_TARGETS_MINOR: number;
+  /** `stats().auto`: Auto's dynamic-resolution steps, the rungs its ladder
+   * moved down and up, the bursts of hitches it set aside and when it last
+   * changed. Older games' stats have no `auto`. */
+  export const AUTO_STATS_MINOR: number;
+  /** On Windows' Direct3D 12 where NVIDIA Streamline may not start (the
+   * StarHermit client's sandbox), the Upscaler's Auto takes NVIDIA DLSS,
+   * run through NGX directly, as it takes DLSS where Streamline runs.
+   * Older games' Auto takes XeSS or FSR there; DLSS chosen by the player
+   * runs for every game with the upscalers. */
+  export const DLSS_NGX_D3D12_AUTO_MINOR: number;
+  /** 55: audio contexts have `createConvolver`, `createDynamicsCompressor`,
+   * `createAnalyser`, `createChannelSplitter` and `createChannelMerger`. */
+  export const AUDIO_EFFECTS_MINOR: number;
+  /** 55: `VideoTexture` plays WebM files of VP9 video (profile 0: 8 bits,
+   * 4:2:0) beside VP8. */
+  export const VIDEO_VP9_MINOR: number;
+  /** 55: canvas contexts have `filter` (CSS's `blur()`, `drop-shadow()` and
+   * color functions; see `starhermit:canvas`). */
+  export const CANVAS_FILTER_MINOR: number;
+  /** 55: a canvas's `imageSmoothingQuality` takes effect above `"low"`. */
+  export const CANVAS_SMOOTHING_QUALITY_MINOR: number;
+  /** 55: canvas contexts have `fontVariantCaps`, `fontStretch` and
+   * `textRendering`, and `FontFace`s a `stretch`. */
+  export const CANVAS_FONT_PROPERTIES_MINOR: number;
+  /** 55: canvas colors take `lab()`, `lch()`, `oklab()`, `oklch()` and
+   * `color()`. */
+  export const CANVAS_COLOR4_MINOR: number;
+  /** Intel XeSS frame generation (`stats().frameGeneration` is `"xess"`,
+   * Windows' Direct3D 12) also runs where the Upscaler's Auto took XeSS and
+   * the player has Frame generation on; older games have it only where the
+   * player chose XeSS. */
+  export const XESS_FRAME_GENERATION_MINOR: number;
+  /** 55: on a device slower than the graphics level, the engine holds the
+   * window's 3D scene to the level's resolution budget
+   * (`levelSettings().maxPixels`), and on one below quantum's throughput
+   * scales it further (to a quarter of the window's side at the least; on
+   * Android the window's buffers then hold quantum's pixels); faster devices and older
+   * games' scenes render at their drawing buffer's size. The game hears it in `stats().resolutionScale`, never in its
+   * drawing buffer's size. */
+  export const LEVEL_RESOLUTION_MINOR: number;
+  /** 55: at the two lowest graphics levels a scene rendered below the
+   * window's size runs its post chain (tone mapping, anti-aliasing, bloom)
+   * at its own size and is resampled into the window once; older games'
+   * frames are post-processed at the window's size. */
+  export const POST_AT_SCENE_MINOR: number;
+  /** 55: at the two lowest graphics levels a scene's environment lights it
+   * as ambient light of its mean roughest light, without image-based
+   * diffuse or specular light; older games' scenes keep the environment's
+   * light. */
+  export const ENVIRONMENT_AMBIENT_MINOR: number;
+  /** 55: at the two lowest graphics levels a `MeshPhysicalMaterial`
+   * without hooks draws as a standard material (colour, roughness,
+   * metalness, maps, clearcoat); older games' physical materials keep their
+   * program. */
+  export const PHYSICAL_STANDARD_MINOR: number;
+
+  // -- Host API 1.56's minors (since API_MINOR 56) ----------------------------
+  // Each is 56 for games declaring engine.minor=56 or later and undefined
+  // for older games: feature-detect through a namespace import.
+  /** Where the GPU's time is unknown, Auto's dynamic resolution steps down
+   * on missed frames only while a lower scale measurably cuts them; misses
+   * it cannot cut (the compositor's) hold the scale. Untimed frames'
+   * deadlines count whole refreshes of the display, and in browsers
+   * WebGPU's `timestamp-query` times Auto's GPU work where the device has
+   * it. Older games' Auto is 1.55's. */
+  export const AUTO_STEADY_SCALE_MINOR: number;
+  /** 56: the effect budget (shadow maps and post buffers together)
+   * follows the graphics level (512 MiB to stellar, 1,024 galactic, 1,536
+   * cosmic, 2,048 infinite) or `engine.limits.effect_mib`, held to the
+   * device's share of its memory; `levelSettings().effectMib` and
+   * `stats().effectBudgetBytes` say it. Older games keep 512 MiB. */
+  export const EFFECT_BUDGET_MINOR: number;
+  /** 56: Options' Graphics category offers two modes, Auto and Custom,
+   * in place of the graphics levels, which stay the engine's own ladder.
+   * Custom shows its settings (shadows, anti-aliasing, ambient occlusion,
+   * bloom, color grading, render scale, adaptive resolution), starting
+   * from what Auto ran when the player chose it, and lowers what the
+   * scene asks for to them; its base level is the game's
+   * (`frame().graphics` and `frame().level` name it, `levelSettings()`
+   * gives its budgets). Auto starts where the StarHermit platform's
+   * recommendation for devices like this one asks, held to the device,
+   * else where local detection does. Older games keep 1.55's levels and
+   * Auto. */
+  export const GRAPHICS_MODES_MINOR: number;
+  /** 56: the runtime sends the StarHermit platform anonymous
+   * performance data (the device's processor, GPU and memory, the
+   * graphics settings, frame times), which the player can turn off in
+   * Options › Online; nothing the game sees changes. Older games send
+   * none. */
+  export const PERFORMANCE_TELEMETRY_MINOR: number;
+  /** 56: a window pass whose batches sample no scene depth makes it from
+   * its own depth buffer even where a material has `receiveDecals` false,
+   * so contact shadows, a post program, the depth of field and the
+   * underwater light no longer draw every opaque batch a second time;
+   * older games keep that prepass. */
+  export const SCENE_DEPTH_UNREAD_DECALS_MINOR: number;
+  /** 56: in browsers a `starhermit:script` worker runs on a thread of
+   * its own (a nested Web Worker of the game's), as natively: its long
+   * entries no longer hold up the game's frames, and what it sends
+   * arrives as it is sent. Older games' workers run in slices on the
+   * game's thread. */
+  export const WORKER_THREAD_MINOR: number;
+  /** 56: a `starhermit:volume` effect takes a field of its own (`field`,
+   * `setField`), which may return its medium and light with its density
+   * and heat (`vfx_field4(p, lod)`: a mix of the albedo toward `albedoB`,
+   * a self-light times `selfLightColor`). Older games' fields are their
+   * shapes'. */
+  export const VOLUME_FIELD_MEDIUM_MINOR: number;
+  /** 56: the box march evaluates a volume field once a view step (1.55
+   * evaluated it for the density and again for the heat). */
+  export const VOLUME_FIELD_ONCE_MINOR: number;
+  /** 56: a volume field takes a level of detail (`vfx_field_lod(p, lod)`
+   * or `vfx_field4(p, lod)`), 0 at the view ray's steps and 1 along shadow
+   * and light rays, to leave out fine detail there. */
+  export const VOLUME_FIELD_LOD_MINOR: number;
+  /** 56: a volume effect's own point and spot lights (`punctual`,
+   * `punctualShadowSteps`), unshadowed lights (`shadow: false`), and
+   * `VolumeEffects.maxPunctual`, which keeps the light programs whether
+   * lights come or go. */
+  export const VOLUME_PUNCTUAL_EFFECT_MINOR: number;
+  /** 56: a volume effect's `emissionProbeHeat` gives its emission probe's
+   * heat (older games' probes take the grid's mean heat). */
+  export const VOLUME_PROBE_HEAT_MINOR: number;
+
   /** Removes the callback or listener it was returned for. */
   export type Unsubscribe = () => void;
   /** An sRGB color; see the conventions at the top of this file. */
@@ -470,6 +1223,28 @@ declare module "starhermit:engine" {
    * A change takes effect from the next frame. */
   export function setFixedRate(hz: number): void;
   export function fixedRate(): number;
+  /** Since API_MINOR 49 (`FRAME_CAP_MINOR`; undefined before): caps the
+   * game's frame rate at `fps` frames a second (a whole 1 to 1000), or
+   * removes the cap (null or 0, the default). The cap is the game's own:
+   * the frames come at the lowest of it, the player's frame limit
+   * (Options › Frame rate limit) and the engine's ceiling, so the player's
+   * limit is never exceeded, and nothing the player chose is changed. It
+   * also lowers what Auto holds the graphics level to (`levelSettings().
+   * targetFps` is the level's own; Auto measures against the lower of the
+   * two). Natively, with VSync on and a cap within 3% of the display's
+   * rate divided by a whole number (30 on a 60 Hz or 120 Hz display), each
+   * frame is shown for that many refreshes by the backend (the swap
+   * interval on GLES and Direct3D 12, a minimum duration on Metal,
+   * `VK_GOOGLE_display_timing`'s present times on Vulkan where the device
+   * has it, as Android's do), so a frame that takes 20 to 33 ms shows for
+   * 33 ms every time; elsewhere (VSync off, another rate, a device without
+   * them) the runtime paces the frames to the cap. In browsers the page
+   * skips animation frames down to the cap. Not persisted: a restarted
+   * game starts without one. A RangeError for other values. Phone levels
+   * opt in from the game's code; the engine never caps on its own. */
+  export function setTargetFps(fps: number | null): void;
+  /** Since API_MINOR 49: the cap {@link setTargetFps} set, 0 for none. */
+  export function targetFps(): number;
   /** The fuel the running call has left, in milliseconds of the reference
    * machine's instructions (0 when spent: the call is then paused at its
    * next check); at module scope, natively, the time module evaluation
@@ -576,8 +1351,27 @@ declare module "starhermit:engine" {
     | "quantum" | "atomic" | "molecular" | "cellular" | "terrestrial"
     | "planetary" | "stellar" | "galactic" | "cosmic" | "infinite";
   /** The player's Graphics choice (since API_MINOR 14): Auto, the default,
-   * or a level. */
-  export type GraphicsSetting = "auto" | GraphicsLevel;
+   * or a level; since API_MINOR 42 also `"raytraced"`, the infinite level
+   * with the scene's shadows traced by the GPU's ray-tracing hardware
+   * (offered where the device has it and the game's `engine.ray_tracing`
+   * is not `off`; older games hear it as `"infinite"`).
+   *
+   * What the tier traces (`engine.ray_tracing`): opaque casters drawn with
+   * the built-in materials, and since API_MINOR 45
+   * (`HOOKED_RAY_TRACING_MINOR`) materials with `hooks` too: their
+   * lighting reads the traced shadows, and they are traced casters unless
+   * their `vertex` hook may move positions or their WGSL contains
+   * `discard` (the shadow maps run the surface hook, so its discards cut
+   * holes rays cannot see). The engine's shader compiler decides the first
+   * from the hook's returned `Vertex`: a hook that only passes attributes
+   * through (`o.v0 = v.custom`) or changes normals keeps `position` as it
+   * is and is traced; any write to `position` (even conditional, or from
+   * a helper function's result) counts as moving it. Casters a vertex hook
+   * may move, discarding, skinned, alpha-tested and transparent
+   * casters, and `ShaderMaterial`s, keep casting through the shadow maps,
+   * which the traced shadows multiply in; before API_MINOR 45 any hooked
+   * material in view sent every caster back into the maps. */
+  export type GraphicsSetting = "auto" | GraphicsLevel | "raytraced";
   /** The graphics levels, lowest first (since API_MINOR 14). */
   export const levels: readonly GraphicsLevel[];
   /** What a level asks for (since API_MINOR 14; `levelSettings()`). The
@@ -631,6 +1425,12 @@ declare module "starhermit:engine" {
      * quantum, 60 to galactic, 90 cosmic, 120 infinite; never above the
      * display's or the frame limit). */
     readonly targetFps: number;
+    /** The effect budget the level asks for, in MiB (since API_MINOR 56,
+     * `EFFECT_BUDGET_MINOR`; absent before): 512 up to stellar, 1,024 at
+     * galactic, 1,536 at cosmic and 2,048 at infinite (its 8× MSAA,
+     * screen-space reflections and illumination at 4K). The budget in use
+     * is `stats().effectBudgetBytes`. */
+    readonly effectMib?: number;
   }
   /** A level's settings, the frame's level by default (since API_MINOR
    * 14): the same frozen object each call. A RangeError for a name that
@@ -737,8 +1537,8 @@ declare module "starhermit:engine" {
     /** Each kind of pass's GPU time, for benchmarking (since API_MINOR
      * 34; absent before). Null where the device times nothing: OpenGL ES
      * without GL_EXT_disjoint_timer_query, WebGPU without
-     * `timestamp-query`, WebGL2 without `EXT_disjoint_timer_query_webgl2`
-     * (browsers often leave it out). The first read starts the runtime's
+     * `timestamp-query` (browsers often leave it out; since API_MINOR 48
+     * those are timed approximately instead, `gpu.approximate`). The first read starts the runtime's
      * timer where passes are not timed already (OpenGL ES and browsers;
      * Vulkan, Direct3D 12 and Metal always time them), so a game that
      * never reads it adds no GPU work; it reads null, then
@@ -746,6 +1546,160 @@ declare module "starhermit:engine" {
      * Results always lag a few frames behind the frame drawn. One frozen
      * object a frame. */
     readonly gpu?: GpuStats | null;
+    /** The fraction of the drawing buffer's size (`renderer.setSize` ×
+     * `setPixelRatio`) the scene renders at this frame, temporal
+     * anti-aliasing or resampling bringing it back to full size (since
+     * API_MINOR 41; absent before): the player's render scale times the
+     * engine's dynamic resolution, which follows the frame budget (always
+     * under the Auto graphics preset, under a chosen level with the
+     * player's adaptive resolution; 0.5 of the player's scale at least,
+     * in steps of 1/32). 1 at full size, and for games that draw at the
+     * window's size. Engine-internal: `renderer.getPixelRatio()` and the
+     * drawing buffer's size never include it, as in three.js. */
+    readonly resolutionScale?: number;
+    /** Whether this frame's shadows are traced by the GPU's ray-tracing
+     * hardware rather than mapped (since API_MINOR 42; absent before): the
+     * ray-traced graphics tier in use, chosen by the player or climbed to
+     * by Auto within the frame budget. The scene looks the same either way
+     * up to the shadows' edges; a game may use it to drop its own faked
+     * contact shadows. */
+    readonly rayTraced?: boolean;
+    /** The vendor upscaler the last frame ran in place of the engine's
+     * temporal anti-aliasing resolve (since API_MINOR 45): `"fsr"` (AMD
+     * FSR), `"dlss"` (NVIDIA DLSS, or DLAA in the `"native"` mode, on
+     * NVIDIA RTX GPUs), `"xess"` (Intel XeSS), or null under the
+     * engine's own resolve. Only Windows' native runtime runs one, for a
+     * game drawing with `renderer.antialias = "taa"`, when the player's
+     * Options › Graphics › Upscaler allows it and the vendor's DLL ships
+     * beside the runtime. The scene then renders at the mode's share of
+     * the window (`resolutionScale`), and the player's render scale does
+     * not apply. */
+    readonly upscaler?: "fsr" | "dlss" | "xess" | null;
+    /** The upscaler's mode (since API_MINOR 45; null without one):
+     * `"native"` (anti-aliasing at the window's size; DLAA under DLSS),
+     * `"quality"` (1.5× per axis), `"balanced"` (1.7×; DLSS's 1.72×),
+     * `"performance"` (2×) or `"ultraPerformance"` (3×), as FSR names
+     * them (XeSS's own: quality 1.7×, balanced 2×, performance 2.3×). */
+    readonly upscalerMode?:
+      | "native"
+      | "quality"
+      | "balanced"
+      | "performance"
+      | "ultraPerformance"
+      | null;
+    /** The vendor generating frames between the rendered ones (since
+     * API_MINOR 45; null without): `"fsr"` (AMD FSR frame generation, any
+     * GPU), `"dlss"` (NVIDIA DLSS Frame Generation, GeForce RTX 40 and
+     * later) or, from the 1.55 runtime, `"xess"` (Intel XeSS Frame
+     * Generation, GPUs with Shader Model 6.4; see
+     * `XESS_FRAME_GENERATION_MINOR`), always the upscaler's own vendor. Only Windows' native
+     * runtime on Direct3D 12 runs it, when the player turns on Options ›
+     * Graphics › Frame generation (or `STARHERMIT_FRAME_GENERATION=1`)
+     * and the vendor's frame-generation DLLs ship beside the runtime. The
+     * game's overlay is kept out of the generated frames (the generator
+     * gets the scene without it). With `"dlss"`, NVIDIA's generator
+     * interpolates the overlay too, apart from the scene (Streamline's
+     * user-interface recomposition), so overlay text that changes between
+     * two rendered frames (a frame counter) shows both values blended on
+     * the generated frame between them; AMD's FSR and Intel's XeSS show
+     * the newer overlay as it is. The game's own frame rate and `dt` are the
+     * rendered frames'; the display shows about twice as many. */
+    readonly frameGeneration?: "fsr" | "dlss" | "xess" | null;
+    /** Frames the generator presented since it started on this device
+     * (since API_MINOR 45; 0 without frame generation). */
+    readonly generatedFrames?: number;
+    /** The engine's rendered frames presented through frame generation
+     * (since API_MINOR 45; 0 without), so `generatedFrames / realFrames`
+     * is the frames generated per rendered one (about 1). */
+    readonly realFrames?: number;
+    /** Times the graphics backend was made again since the game started
+     * (since API_MINOR 48, `DEVICE_RESETS_MINOR`; 0 until it happens): the
+     * GPU device lost and recovered (a driver reset or crash, a removed
+     * external GPU, a browser's new WebGPU device), or the Ray traced
+     * tier moving the game to another graphics API. Textures, meshes and
+     * programs carry over, but render targets come back cleared, as
+     * three.js's do after a lost context: when it grows, draw again what
+     * you drew into a target once (a baked map, a lookup table, a
+     * simulation's state). The engine's own modules (`starhermit:sky`,
+     * `starhermit:volume`, `starhermit:weather`, `starhermit:water`) do so
+     * themselves at every minor. `starhermit:particles`' GPU emitters do
+     * since API_MINOR 51 (`PARTICLE_RESET_MINOR`: each runs its kept
+     * passes again, so continuous and burst emitters show what an
+     * uninterrupted run shows); before 51 an emitter's state comes back
+     * empty: every live particle is gone, a continuous (`rate`) emitter
+     * refilling over its particles' lives and burst particles staying
+     * gone until the game bursts again. */
+    readonly deviceResets?: number;
+    /** The rolling frame times (since API_MINOR 51,
+     * `FRAME_PERCENTILES_MINOR`; absent before): over the latest
+     * `frameWindow` frames (up to 600, ten seconds at 60 frames a second;
+     * the first frame has none), the nearest-rank 50th, 95th and 99th
+     * percentiles of the time between frames in milliseconds (each
+     * frame's `frame().delta`, the `dt` `onUpdate` hears; 0 before a
+     * frame), and how many of those frames took over 33 ms (under 30
+     * frames a second) and over 50 ms. Worked out when read from a fixed
+     * ring of times, the same natively and in browsers. */
+    readonly frameP50Ms?: number;
+    readonly frameP95Ms?: number;
+    readonly frameP99Ms?: number;
+    readonly framesOver33Ms?: number;
+    readonly framesOver50Ms?: number;
+    readonly frameWindow?: number;
+    /** The graphics API drawing the frames (since API_MINOR 51,
+     * `STATS_BACKEND_MINOR`; null until the runtime knows): natively
+     * `"vulkan"`, `"gles"` (OpenGL ES), `"d3d12"` or `"metal"`; in
+     * browsers `"webgpu"`, or `"webgl2"` on the WebGL 2 fallback (the
+     * 1.49 runtime's, where the browser has no WebGPU), which draws the
+     * same effects at a higher cost on most phones: a game may choose
+     * lighter settings there (fewer post effects, no motion blur, a lower
+     * render scale). It can change while the game runs (the Ray traced
+     * tier moving to another API, a browser's renderer made again). */
+    readonly backend?: "vulkan" | "gles" | "d3d12" | "metal" | "webgpu" | "webgl2" | null;
+    /** The effect budget the frames are drawn with, in bytes (since
+     * API_MINOR 56, `EFFECT_BUDGET_MINOR`; absent before, when it is
+     * 512 MiB at every level; null until the runtime knows): the GPU
+     * memory the shadow maps and post buffers may use together, past which
+     * multisampling halves and then screen-space illumination,
+     * reflections, ambient occlusion and bloom are left out. It is the
+     * graphics level's (`levelSettings().effectMib`) or the manifest's
+     * `engine.limits.effect_mib=` (1 to 8,192 MiB, lower or higher), held
+     * to the device's share of its memory: natively a quarter of its
+     * dedicated video memory or an eighth of unified memory (1 GiB where
+     * the graphics API says nothing), in browsers a quarter of
+     * `navigator.deviceMemory` (1 GiB without it) and at most 2 GiB;
+     * never held below 512 MiB. Read-only: it changes with the level. */
+    readonly effectBudgetBytes?: number | null;
+    /** Each WebAssembly module the game's script instantiated so far, by
+     * its package path (`"wasm/sim.wasm"`; `"module:<hash>"` for bytes no
+     * package file holds), and how its latest instance runs: `"native"`
+     * on the platform's ahead-of-time compiled code, `"interpreted"` on
+     * the runtime's interpreter (no artefact for this platform yet, still
+     * arriving, or refused; the runtime's log says why). Workers' modules
+     * are not listed. Since API_MINOR 46 (`WASM_STATS_MINOR`); absent
+     * before, and in browsers, which run WebAssembly themselves. */
+    readonly wasm?: Readonly<Record<string, "native" | "interpreted">>;
+    /** Auto's changes since the game started (since API_MINOR 55,
+     * `AUTO_STATS_MINOR`; absent before), natively and in browsers. They
+     * move only under the player's Auto graphics (dynamic resolution's
+     * steps also under a chosen level with Adaptive resolution on). */
+    readonly auto?: AutoStats;
+  }
+  /** `stats().auto` (since API_MINOR 55): how Auto has moved. */
+  export interface AutoStats {
+    /** Times dynamic resolution's scale changed (each one a new size for
+     * the scene's buffers). */
+    readonly scaleChanges: number;
+    /** Rungs Auto's ladder moved down (lighter) and up. A rung is a
+     * graphics level or one of Auto's reductions within it. */
+    readonly rungsDown: number;
+    readonly rungsUp: number;
+    /** Bursts of hitches (shader compiles, uploads, collections) whose
+     * frames Auto set aside rather than judge. */
+    readonly stalls: number;
+    /** When Auto last changed its scale or rung, in milliseconds since the
+     * runtime started (the clock of `?render-debug=auto`'s and
+     * `STARHERMIT_AUTO_LOG=1`'s lines); null before any change. */
+    readonly lastChangeMs: number | null;
   }
   /** GPU pass times (`stats().gpu`, since API_MINOR 34): each kind of
    * pass's mean time a frame in milliseconds over about the latest 60
@@ -772,14 +1726,33 @@ declare module "starhermit:engine" {
       /** The composite (bloom added, the grade, the output) and the
        * game's post programs. */
       readonly post: number;
+      /** FXAA, SMAA or temporal anti-aliasing's resolve; before API_MINOR
+       * 45 also the velocity step (`velocity`). */
       readonly antiAliasing: number;
       /** 2D batches: the game's overlay and the runtime's interface. */
       readonly overlay: number;
       readonly present: number;
+      /** Since API_MINOR 45 (`VELOCITY_PASS_MINOR`; absent before, when it
+       * is counted in `antiAliasing`): the velocity step, which draws the
+       * scene's objects again for motion vectors and the reactive mask
+       * wherever `antialias: "taa"`, `ssr`, `ssgi` or
+       * `renderer.sceneVelocity` take them. */
+      readonly velocity?: number;
     };
     /** Every pass's time together. */
     readonly totalMs: number;
     readonly frames: number;
+    /** Since API_MINOR 48 (`GPU_APPROX_MINOR`; absent before): true where
+     * the device has no GPU timestamps (browsers without WebGPU's
+     * `timestamp-query`) and the times were measured on the page's clock
+     * instead: every fourth frame its work is submitted in groups (the work
+     * before the scene, its shadow passes, the rest of the scene's passes,
+     * the overlay and the copy to the canvas: `uploads`, `shadows`,
+     * `scene` and `overlay`; the other kinds read 0), each timed from its
+     * submission to the queue's report that it is done. Upper bounds,
+     * about a millisecond coarse: compare them with each other, not with
+     * timestamps. Before 48 such devices read `gpu` null. */
+    readonly approximate?: boolean;
   }
   export function stats(): FrameStats;
 
@@ -875,7 +1848,8 @@ declare module "starhermit:engine" {
     /** The lights the latest frame drawn asked for besides ambient light
      * and its first directional light (which always draw): past
      * `budgets().lights` they are left out (`stats().skippedObjects`
-     * counts them). */
+     * counts them). Since API_MINOR 43 the clustered point and spot
+     * lights count too. */
     readonly lights: number;
     /** Meshes and images made past a frame's upload bound that wait for
      * later frames, and their bytes (since API_MINOR 15). A frame sends
@@ -890,6 +1864,54 @@ declare module "starhermit:engine" {
      * waits for that. */
     readonly waitingUploads: number;
     readonly waitingUploadBytes: number;
+    /** Since API_MINOR 44 (`RENDER_TARGET_BUDGET_MINOR`; absent before):
+     * the render targets the game holds, the engine modules' among them,
+     * each texture of a target of several (`count`) counting one; making
+     * one past `budgets().renderTargets` throws a RangeError. The engine
+     * modules hold: `SkyAtmosphere` up to 8 (its three tables at the full
+     * and reduced tiers, the aerial table, the background, the
+     * environment, the Milky Way and the moon), `WeatherEffects` up to 6
+     * (the clouds' shadow map, panorama and two screen targets; rain's
+     * cover map and rain map), a `WindField` 1, a `VolumeEffects` group 1
+     * (the shared 3D noise; frame lighting 10 more, and up to 3 cascades),
+     * a `VolumeLayer` 5 or 6, an `Ocean` 8 on its GPU tier (two pairs of
+     * two-texture targets) and 1 each for its seabed, planar reflection
+     * and waterline maps, and each `GPUParticleEmitter` 4 (two states of
+     * two textures). Water materials, surfaces and the EffectComposer
+     * hold none. A frame whose transmissive `MeshPhysicalMaterial` reads
+     * the scene (`PHYSICAL_MATERIAL_MINOR`) holds 1 for the renderer's
+     * transmission target, and its bytes (about 140 MB at 1080p: half
+     * floats at 4 samples with depth and mips) count against the image
+     * budget. GPU emitters give way to it (it counts as reserved while
+     * wanted and not held); the game's own targets and images come first,
+     * and where it then does not fit it falls back to 1 sample, then a
+     * half, quarter and eighth of the scene's size, then to none
+     * (transmissive materials read `renderer.sceneColor` unblurred), with
+     * one console warning, and never throws. A module that is refused its targets during its frame
+     * step (the game's or the image budget full) lets go of what it made,
+     * warns once on the console and runs as on a device without them: a
+     * GPU emitter on the CPU (`tier` "cpu"), the sky analytic (or off),
+     * the clouds off, rain without its cover map, the wind field minimal,
+     * an ocean's waves on the CPU, volumes lit per box. Older games'
+     * modules threw from the frame step instead.
+     *
+     * Priority (since API_MINOR 44): the engine's modules come before GPU
+     * particle emitters. A `SkyAtmosphere` (8), `WeatherEffects` (4 for
+     * the clouds with a sky, 2 for rain), a `WindField` (1) and an `Ocean`
+     * (11, 12 with `planarReflection`) reserve the most they may hold from
+     * when they are made until disposed (`renderTargetsReserved`: what of
+     * that they do not hold yet). A `GPUParticleEmitter` takes its 4 only
+     * where they fit beside those reservations, else runs on the CPU; one
+     * on the GPU lets its targets go and runs on the CPU from then (the
+     * newest first, its live particles gone) when an engine object made
+     * later, or volumes' frame lighting, needs the room. The game's own
+     * render targets are not held back by reservations: they are refused
+     * only past `budgets().renderTargets`. */
+    readonly renderTargets?: number;
+    /** Since API_MINOR 44 (absent before): the engine modules'
+     * reservations not yet held (see `renderTargets`); a GPU emitter may
+     * take `budgets().renderTargets - renderTargets - renderTargetsReserved`. */
+    readonly renderTargetsReserved?: number;
   }
   /** The budgets: the manifest's limits within the engine's (1,024
    * clips and 64 MiB of clip data in the mixer) less what the runtime
@@ -925,7 +1947,8 @@ declare module "starhermit:engine" {
    * browsers): 131,072 nodes, 65,536 objects, 262,144 instances, 1,024
    * InstancedMeshes (or what `engine.limits.instanced_meshes=` sets, at
    * most 4,096, since API_MINOR 14), 16,384 sprites, 4,096 materials, 256
-   * programs and 16 lights a frame. */
+   * programs and 16 lights a frame (80 since API_MINOR 43: 16 and 64
+   * clustered point and spot lights; see Lights in starhermit:scene). */
   export interface Budgets {
     readonly meshes: number;
     readonly meshBytes: number;
@@ -945,12 +1968,87 @@ declare module "starhermit:engine" {
     readonly materials: number;
     readonly programs: number;
     readonly lights: number;
+    /** Since API_MINOR 44: the render targets a game holds at most (32;
+     * 16 before API_MINOR 35). See `Usage.renderTargets`. */
+    readonly renderTargets?: number;
   }
   export function usage(): Usage;
   export function budgets(): Budgets;
 
-  /** Opens the runtime's Options menu (the player can always press F1). */
-  export function openMenu(): void;
+  /** One image `imageUsage()` lists. */
+  export interface ImageUsageEntry {
+    /** Its source file, else its kind and id ("render target #12",
+     * "transmission target"). */
+    readonly name: string;
+    /** The package file it was loaded from (`TextureLoader`, `KTX2Loader`,
+     * `GLTFLoader`, ...), or null for an image the game made. */
+    readonly source: string | null;
+    /** Since API_MINOR 45 (IMAGE_LABELS_MINOR; not there before): where
+     * an image the game made was made: its texture's class
+     * (`DataTexture`, `DataArrayTexture`, `Data3DTexture`,
+     * `CanvasTexture`, a subclass's own name) or the engine's maker
+     * (`bakeSkinnedAnimations`, `BakedSkinnedAnimations.fromMatrices`,
+     * `skin attributes`); null for loaded images, render targets and the
+     * engine's own. From 45 `name` is, without a source, the texture's
+     * `name` where the game gave one (a render target's texture's too),
+     * else the label and the id ("DataTexture #12"). Since API_MINOR 46
+     * (ENGINE_IMAGE_LABELS_MINOR) the images the engine makes for the
+     * game's drawing are labelled too: `ImageBitmap` (a bitmap drawn by
+     * `starhermit:draw` or the UI; its source the file `createImageBitmap`
+     * read, where it read one), `OffscreenCanvas` (a canvas the overlay
+     * draws), `ui skin` (the UI's baked shadows, glows and gradient text),
+     * `lookup table` (a look's table) and `VideoTexture` (a video's
+     * frames) and `ui style image` (its file the source). */
+    readonly label?: string | null;
+    /** `texture` (an image the game made or loaded, canvases' and
+     * bitmaps' among them), `renderTarget` (a texture of a render target,
+     * the game's or an engine module's: the sky, weather, water, volumes,
+     * GPU particle emitters), `environment` (a prefiltered environment) or
+     * `engine` (the renderer's own transmission target). */
+    readonly kind: "texture" | "renderTarget" | "environment" | "engine";
+    readonly width: number;
+    readonly height: number;
+    /** A 3D texture's slices, else 1. */
+    readonly depth: number;
+    /** As held: "RGBA8", "RGBA16F", "R32F", ..., or a compressed image's
+     * block format ("BC7", "BC5", ...; "RGBA8" where the device unpacked
+     * it). */
+    readonly format: string;
+    /** What it counts against the image budget, its mips included. */
+    readonly bytes: number;
+  }
+  export interface ImageUsage {
+    /** What the images hold now (`usage().textureBytes`): the entries'
+     * sum. */
+    readonly bytes: number;
+    /** The image budget (`budgets().textureBytes`). */
+    readonly budget: number;
+    /** The most they have held (or were about to hold as a budget check
+     * let them), the peak a render check reports. */
+    readonly peakBytes: number;
+    /** Every image counted, largest first. */
+    readonly images: readonly ImageUsageEntry[];
+  }
+  /** Since API_MINOR 44 (`IMAGE_USAGE_MINOR`; absent before): which images
+   * count against the image budget (`engine.limits.image_mib`), largest
+   * first, for a game or its developer to see what fills it. It costs fuel
+   * for each image listed, so call it when looking, not every frame;
+   * `usage().textureBytes` is the cheap total. `--render-check` prints the
+   * largest images held when they held the most. */
+  export function imageUsage(): ImageUsage;
+
+  /** Opens the runtime's Options menu (the player can always press F1).
+   *
+   * Since API_MINOR 51 (`MENU_TAB_MINOR`) `{ tab }` opens it at that tab,
+   * by its name without case, `-` or `_` standing for a space:
+   * `"graphics"`, `"audio"`, `"input"`, `"accessibility"`, `"language"`,
+   * `"content-and-ai"`, …, or the game's own options' tab (`"game"`, or
+   * its `.category=`), so a game's Language or Audio button opens the
+   * menu where the player expects. A tab the menu does not have (or does
+   * not show on this device) opens it as `openMenu()` does; a tab the
+   * Basic view hides opens the nearest it shows. A TypeError for a tab
+   * that is not a string. Older games' `openMenu` takes nothing. */
+  export function openMenu(options?: { readonly tab?: string }): void;
   /** Ends the game (runs `onQuit`, then the runtime closes). */
   export function quit(): void;
   /** Which engine runs the game's script (since API_MINOR 26, and
@@ -990,6 +2088,44 @@ declare module "starhermit:engine" {
    * loopback development page in browsers) without a launch token opens
    * declared links unreviewed, the confirmation saying so. */
   export function openLink(id: string): Promise<LinkOutcome>;
+
+  // -- Video recordings ---------------------------------------------------------
+  /** How a {@link recording} request went: the player pressed Record (the
+   * recording runs) or Save clip (the kept seconds are being saved), or
+   * Not now; or it could not be asked now (no press, a recording or a
+   * question already there, the player keeps no last seconds for
+   * `saveClip`, or this device cannot record). */
+  export type RecordOutcome = "started" | "saved" | "declined" | "unavailable";
+  /** Video recordings of the game the player takes (since API_MINOR 42,
+   * `RECORDING_MINOR`; undefined for games declaring an older
+   * `engine.minor`). The player always controls recording: Ctrl+Shift+F1 starts
+   * and stops one, the Options menu (F1) has Record video and "Keep the
+   * last 30 seconds" with Save clip, for every game. A game may
+   * only *ask*: each request shows the runtime's own dialog, which the game
+   * cannot draw over, style or answer, and nothing records until the player
+   * accepts. While a recording runs the runtime shows a REC mark with its
+   * time (a REPLAY mark while the last seconds are kept); the marks, menus
+   * and dialogs are never in the clip, which holds the game's frame and
+   * overlay (at most 30 frames a second) and its sound. Clips are saved on
+   * the player's device only, never uploaded: natively as WebM (VP8, Opus)
+   * in the player's videos folder (`StarHermit` in `~/Videos`, `~/Movies`
+   * on macOS), in browsers as a download (WebM, or MP4 where the browser
+   * records only that). Call `request` and `saveClip` while handling the
+   * player's press (an action, key, pointer or gamepad press), one at a
+   * time; otherwise they resolve "unavailable" with a warning on the
+   * console. */
+  export const recording: {
+    /** Asks the player to record a video of the game, for at most
+     * `seconds` (a whole number, 1 to 600; no limit by default: the player
+     * stops it). Resolves once the player answered. */
+    request(options?: { seconds?: number }): Promise<RecordOutcome>;
+    /** Asks the player to save the last 30 seconds as a clip, when they
+     * keep them (the Options menu's "Keep the last 30 seconds"). */
+    saveClip(): Promise<RecordOutcome>;
+    /** Ends the recording the player accepted for the game (it is saved).
+     * A recording the player started themselves is theirs to stop. */
+    stop(): void;
+  } | undefined;
 
   // -- Seeded random generators -----------------------------------------------
   /** A random generator of the game's own (since API_MINOR 37,
@@ -1673,7 +2809,9 @@ declare module "starhermit:engine" {
   // -- Permissions and the clipboard -----------------------------------------
   /** `microphone` needs the `voice` capability, `clipboard-read` the
    * `clipboard` capability; without it the permission is `unavailable`. */
-  export type PermissionKind = "microphone" | "clipboard-read";
+  /** `motion` (since API_MINOR 42) needs the `motion` capability; see
+   * `starhermit:input`'s `requestMotion`. */
+  export type PermissionKind = "microphone" | "clipboard-read" | "motion";
   export type PermissionState = "granted" | "denied" | "prompt" | "unavailable";
   export function permission(kind: PermissionKind): PermissionState;
   /** Shows the runtime's prompt (above the game, which gets no input while
@@ -1724,10 +2862,17 @@ declare module "starhermit:engine" {
      * (since API_MINOR 39, `VOLUME_OPENVDB_MINOR`; older games' preferences
      * have only the four fields above, and hear no change of these). */
     readonly volume: VolumeGraphicsPreferences;
+    /** Since API_MINOR 47 (`MOTION_BLUR_ACTIVE_MINOR`; absent before): the
+     * player lets games blur motion: Options › Graphics › Motion blur on
+     * and Reduce motion off (a check's `--no-motion-blur` turns it off).
+     * A change is a `preferences` event. `starhermit:scene`'s
+     * `renderer.motionBlurActive` says whether the game's blur draws. */
+    readonly motionBlur?: boolean;
   }
   export interface VolumeGraphicsPreferences {
     readonly lighting: "volume" | "frame";
-    readonly multipleScattering: "off" | "diffusion" | "two-sided" | "octaves" | "neural";
+    /** `"multi-scale"` since API_MINOR 48 (`VOLUME_OPENVDB_48_MINOR`). */
+    readonly multipleScattering: "off" | "diffusion" | "two-sided" | "octaves" | "neural" | "multi-scale";
     readonly quality: number;
     readonly shadowQuality: number;
     readonly froxelWidth: number;
@@ -1792,8 +2937,30 @@ declare module "starhermit:input" {
   // `move_left`, `slot2`; no capitals, `-`, `.` or spaces), unique in the
   // manifest; its label (after `|`, the name when there is none) is 1 to
   // 128 bytes without `|` or control characters. Anything else refuses
-  // the package: `starhermit.txt control.Jump: invalid input action
-  // 'Jump'`. Games name actions exactly so (`isDown("move_left")`).
+  // the package, naming the line: `starhermit.txt line 9: action `Jump`:
+  // invalid input action 'Jump'`. Games name actions exactly so
+  // (`isDown("move_left")`).
+  //
+  // Its keys are one to four distinct `KeyboardEvent.code` names joined by
+  // `+`. F1 is never one, on any minor: it opens the runtime's Options menu
+  // (`starhermit.txt line 12: action `help` uses F1, which opens the
+  // runtime's Options menu and cannot be bound`), and the Options menu
+  // refuses it too. Before API_MINOR 44 a key serves one action and every
+  // action has a key (`line 12: action `repair` uses KeyR, which
+  // `next_robot` (line 11) already uses ...`). Since API_MINOR 44
+  // (BINDINGS_MINOR) two or more actions may share a key, and an action
+  // may have none (`control.map= | Map`, rebind-only):
+  // - a shared key presses (and releases) every action bound to it in
+  //   the active context, each with its own `onAction` edge carrying the
+  //   key's `code`; the game decides by its own state which one acts;
+  // - an action with no key is pressed by nothing until the player binds
+  //   it (gamepad, mouse and touch bindings still press it);
+  //   `bindingLabel` is `""` and `bindings` has no keyboard entry;
+  // - the Options menu's controls list shows a shared key on each of its
+  //   actions and an action with no key as "Unbound"; binding a key that
+  //   other actions have is taken with a note naming them (rather than
+  //   refused), and an action's last key may be removed.
+  // Gamepad controls and mouse inputs still serve one action each.
 
   /** Whether an action is held (its value is at least 0.5). An undeclared
    * action throws a TypeError. Nothing is held while the runtime's
@@ -1806,7 +2973,9 @@ declare module "starhermit:input" {
   export function wasReleased(action: string, slot?: number): boolean;
   /** What produced an input: keys, a mouse or pen, a gamepad, a finger
    * (on-screen touch controls included). */
-  export type InputSource = "keyboard" | "pointer" | "gamepad" | "touch";
+  /** `"motion"` (since API_MINOR 42): an action bound to tilt
+   * (`engine.motion.<action>=`); never the player's press. */
+  export type InputSource = "keyboard" | "pointer" | "gamepad" | "touch" | "motion";
   export interface ActionEvent {
     readonly action: string;
     readonly pressed: boolean;
@@ -1907,6 +3076,24 @@ declare module "starhermit:input" {
     readonly pressed: boolean;
     /** The system's auto-repeat of a held key (not a user gesture). */
     readonly repeat: boolean;
+    /** The modifier keys held as this key went down or up, either side
+     * (since API_MINOR 41, `KEY_MODIFIERS_MINOR`; undefined before), as
+     * `KeyboardEvent`'s `shiftKey`, `ctrlKey`, `altKey` and `metaKey`: a
+     * modifier's own press holds it (`ShiftLeft` going down has `shiftKey`
+     * true) and its release no longer (unless the other side is still
+     * held), and an auto-repeat carries those held as it repeats. They are
+     * the keys the game heard go down and not up, the ones `isKeyDown`
+     * answers for, and the same an `ActionEvent` carries: none is held
+     * after the window loses focus or while the runtime's interface is
+     * open until it is pressed again, and the runtime's own releases (as
+     * its interface opens over the game) carry none. Right Alt is
+     * `altKey` (AltGr on Windows also holds `ControlLeft`, as browsers
+     * there report it); Caps Lock and Fn are none of them. The same
+     * natively and in browsers. */
+    readonly shiftKey?: boolean;
+    readonly ctrlKey?: boolean;
+    readonly altKey?: boolean;
+    readonly metaKey?: boolean;
     /** Keeps the text this key press types from `onText` and the game's UI
      * (as `preventDefault` does on the web): for a key that opens a text
      * field. */
@@ -1929,6 +3116,15 @@ declare module "starhermit:input" {
     readonly pressed: boolean;
     readonly x: number;
     readonly y: number;
+    /** The modifier keys held as the button went down or up (since
+     * API_MINOR 41, `KEY_MODIFIERS_MINOR`; undefined before), as
+     * `MouseEvent`'s and as `KeyEvent` has them (Shift-click,
+     * Ctrl-click); the runtime's own releases carry none. Wheel and
+     * motion listeners take numbers, not events: read `isKeyDown` there. */
+    readonly shiftKey?: boolean;
+    readonly ctrlKey?: boolean;
+    readonly altKey?: boolean;
+    readonly metaKey?: boolean;
   }
   export function onPointerMove(listener: (x: number, y: number) => void): Unsubscribe;
   export function onPointerButton(listener: (event: PointerButtonEvent) => void): Unsubscribe;
@@ -2151,6 +3347,10 @@ declare module "starhermit:input" {
     readonly mapping: "standard";
     readonly buttons: readonly { readonly pressed: boolean; readonly value: number }[];
     readonly axes: readonly number[];
+    /** Since API_MINOR 42: the pad's motion sensors where it has them and
+     * the platform reads them (`gyro` °/s about x, y, z; `accel` m/s²
+     * including gravity), else null. Absent before API_MINOR 42. */
+    readonly motion?: { readonly gyro: readonly [number, number, number]; readonly accel: readonly [number, number, number] } | null;
   }
   export function gamepads(): readonly GamepadState[];
   /** Rumbles a slot's gamepad (strength 0–1, at most 5,000 ms, RangeError
@@ -2161,6 +3361,85 @@ declare module "starhermit:input" {
    * the device cannot, and (as browsers' user activation) until the player
    * has pressed something since the game started. */
   export function vibrate(durationMs: number): void;
+
+  // -- Device motion (since API_MINOR 42) -------------------------------------
+  // The device's motion sensors (a phone's or tablet's accelerometer,
+  // gyroscope and orientation), as the W3C DeviceMotionEvent and
+  // DeviceOrientationEvent report them, read once a frame. Needs
+  // `engine.capabilities=motion`. Where the browser asks the player first
+  // (iOS) `requestMotion()` shows the runtime's own prompt, and only when
+  // the player allows it there the browser's (in the player's press, or
+  // behind a button of the page's own): a refusal holds for the session (or
+  // for good, if the player chose), so asking again resolves "denied"
+  // without a prompt. Elsewhere in browsers the sensors are the game's
+  // without a prompt, as gamepads are. Desktops (natively, and browsers
+  // without sensors) report "unavailable". The readings stop while the
+  // runtime's interface is open or the window has no focus.
+  //
+  // Readings are frame data: a play script's `motion` steps stand in for
+  // the sensors, and tilt and the actions bound to it are a function of
+  // the frames' readings alone, so a recorded run replays exactly.
+  // Undefined before API_MINOR 42.
+  export type MotionStatus = "granted" | "denied" | "prompt" | "unavailable";
+  /** One reading in the device's frame: x to the right of the screen in
+   * its natural orientation, y up it, z out of it. A part is null where
+   * the device does not report it. */
+  export interface MotionReading {
+    /** Linear acceleration without gravity, m/s² [x, y, z]. */
+    readonly acceleration: readonly [number, number, number] | null;
+    /** Acceleration including gravity, m/s² (face up on a table: about
+     * [0, 0, 9.81]). */
+    readonly accelerationIncludingGravity: readonly [number, number, number] | null;
+    /** °/s: alpha about z, beta about x, gamma about y. */
+    readonly rotationRate: { readonly alpha: number; readonly beta: number; readonly gamma: number } | null;
+    /** Degrees: alpha 0..360 about z, beta −180..180 about x, gamma
+     * −90..90 about y (intrinsic Z-X'-Y''). alpha reads 0 where the
+     * device gives none. */
+    readonly orientation: { readonly alpha: number; readonly beta: number; readonly gamma: number } | null;
+    /** Whether alpha is a compass heading rather than relative. */
+    readonly absolute: boolean;
+    /** The orientation as [x, y, z, w], screen-corrected: the quaternion of
+     * a camera looking out of the back of the device, its image upright on
+     * the screen as turned (`camera.quaternion.fromArray(q)` keeps the
+     * scene still as the player turns the device). Y up; null without an
+     * orientation. */
+    readonly quaternion: readonly [number, number, number, number] | null;
+    /** Milliseconds between the sensor's readings. */
+    readonly interval: number;
+    /** How far the screen's content is turned from the device's natural
+     * orientation, degrees counter-clockwise: 0, 90, 180 or 270. */
+    readonly screenAngle: number;
+  }
+  /** The `motion` permission (`engine.permission("motion")`). */
+  export const motionStatus: (() => MotionStatus) | undefined;
+  /** Asks for the sensors and starts reading them: resolves with the
+   * status once answered ("unavailable" at once without sensors). Games
+   * that bind actions to tilt read them without asking wherever no prompt
+   * is needed. Rejects with NotAllowedError without the capability. */
+  export const requestMotion: (() => Promise<MotionStatus>) | undefined;
+  /** This frame's reading (frozen; the same object all frame), or null. */
+  export const motion: (() => MotionReading | null) | undefined;
+  /** Tilt: how far the device leans from its rest pose, through the dead
+   * zone and smoothing, each −1..1: x positive with the screen's right side
+   * down (steering right), y positive with its top edge away from the
+   * player (a stick pushed forward). The first reading, and the first after
+   * `recentreMotion()`, is the rest pose. Actions bind to it with
+   * `engine.motion.<action>=TiltLeft+TiltRight+TiltForward+TiltBack` in
+   * starhermit.txt (pressed at 0.5, released below 0.4; `value()` reads
+   * the lean 0–1). */
+  export const tilt: (() => { readonly x: number; readonly y: number }) | undefined;
+  /** The next reading becomes the rest pose (calibration). */
+  export const recentreMotion: (() => void) | undefined;
+  export interface TiltOptions {
+    /** Degrees of lean for full deflection, 5–90 (default 30). */
+    range?: number;
+    /** A share of the range that reads 0, 0–0.5 (default 0.05). */
+    deadZone?: number;
+    /** Each frame keeps this share of the last value, 0–0.95 (default 0.5). */
+    smoothing?: number;
+  }
+  /** Sets tilt's options from the next frame (RangeError outside them). */
+  export const setTiltOptions: ((options: TiltOptions) => void) | undefined;
 }
 
 // ===========================================================================
@@ -2280,6 +3559,77 @@ declare module "starhermit:storage" {
   }
   export const settings: GameSettings;
 
+  /** One of the game's options as starhermit.txt declares it (since
+   * API_MINOR 49, `GAME_OPTIONS_MINOR`), frozen. */
+  export interface GameOptionInfo {
+    /** Its id: the key of its value in {@link settings}. */
+    readonly id: string;
+    readonly kind: "toggle" | "choice" | "multi" | "slider" | "integer" | "text";
+    readonly label: string;
+    readonly default: JsonValue;
+    /** The menu tab it shows on (`Game` unless declared). */
+    readonly category: string;
+    /** Only the menu's Advanced view shows it. */
+    readonly advanced: boolean;
+    /** A change applies once the game restarts (the menu says so). */
+    readonly restart: boolean;
+    readonly tip?: string;
+    /** `choice` and `multi`: each value and its label, in order. */
+    readonly choices?: readonly { readonly value: string; readonly label: string }[];
+    /** `slider` and `integer`. */
+    readonly min?: number;
+    readonly max?: number;
+    readonly suggestions?: readonly number[];
+    /** `text`: bytes at most. */
+    readonly maxLength?: number;
+  }
+  /** The game's own settings in the runtime's Options menu (since
+   * API_MINOR 49, `GAME_OPTIONS_MINOR`; older games' module has no such
+   * export),
+   * declared in starhermit.txt so the menu shows them from the game's
+   * start (even while it loads) and `starhermit check` and `starhermit
+   * package` refuse a bad one. Each needs `engine.capabilities=storage`:
+   *
+   * ```text
+   * engine.option.<id>=<kind> | <label>       # toggle, choice, multi, slider, integer, text
+   * engine.option.<id>.choice.<value>=<label> # choice, multi: 2 (1) to 32, in order
+   * engine.option.<id>.range=<min>..<max>     # slider, integer (required)
+   * engine.option.<id>.suggestions=<n>,<n>    # slider, integer: a dropdown of these, at most 16
+   * engine.option.<id>.max_length=<bytes>     # text: 1 to 256 (64)
+   * engine.option.<id>.default=<value>        # on/off, a choice, choices a,b, a number, text
+   * engine.option.<id>.tip=<text>             # its tooltip, up to 300 characters
+   * engine.option.<id>.category=<tab>         # Game by default; never an engine tab
+   * engine.option.<id>.advanced=true          # the Advanced view's alone
+   * engine.option.<id>.restart=true           # applies after a restart
+   * ```
+   *
+   * At most 64 options in 4 tabs; ids are 1–32 ASCII letters, digits and
+   * `_` (a letter first), labels up to 64 characters. A slider's value
+   * shows as a percentage (0.5 is 50 %), as the engine's sliders of
+   * fractions do. The values are the game's {@link settings} under the
+   * options' ids, so they persist and follow the player's account as
+   * every setting does; `settings.set` of an option's id throws a
+   * RangeError for a value its declaration refuses. The player's edits
+   * in the menu arrive as settings from elsewhere do: `settings.onChange`
+   * and {@link GameOptions.onChange} hear them. */
+  export interface GameOptions {
+    /** The declarations, in starhermit.txt's order. */
+    declared(): readonly GameOptionInfo[];
+    /** The option's value: the game's setting where the option takes it,
+     * else its default. A TypeError for an undeclared id. */
+    get(id: string): JsonValue;
+    /** Sets it (the menu shows it): a RangeError for a value the option
+     * does not take, a TypeError for an undeclared id. */
+    set(id: string, value: JsonValue): void;
+    /** Sets it to its default. */
+    reset(id: string): void;
+    /** The player changed an option in the menu (or the account's value
+     * arrived): its id and value, as `get` reads it. Not called for the
+     * game's own `set`. */
+    onChange(listener: (id: string, value: JsonValue) => void): Unsubscribe;
+  }
+  export const options: GameOptions;
+
   /** Where the save is now. */
   export type SaveStatus = "saved-to-account" | "saved-on-device" | "pending" | "unavailable" | "session-only";
   /** `"foreign"` since API_MINOR 8 (see `CloudSave.foreign`). */
@@ -2296,9 +3646,36 @@ declare module "starhermit:storage" {
     /** The game's own schema version (`save(data, { schema })`). */
     readonly schema: number;
     readonly savedAt: number;
-    readonly data: JsonValue;
+    /** The data saved. Since API_MINOR 51 (`SAVE_BYTES_MINOR`) a
+     * `Uint8Array` for a save of bytes; a game declaring an older minor
+     * (or an older runtime) reads such a save's data as its tag,
+     * `{ $starhermit: "save-body", type, compress, file, size }`, never
+     * the bytes. */
+    readonly data: JsonValue | Uint8Array;
+    /** Since API_MINOR 51 (`SAVE_RESOLVE_MINOR`): the bytes this save
+     * counts towards its 10 MiB, its JSON text's or, for bytes and gzip
+     * saves, the stored (compressed) data's. Undefined for older games. */
+    readonly byteSize?: number;
   }
-  export type Resolution = "keep-local" | "take-remote" | { readonly merged: JsonValue };
+  /** Saves are the same either side of a conflict. */
+  export type SaveInfo = Save;
+  /** A conflict's answer: `{ merged }` is the save to keep (since API_MINOR
+   * 51 its data may be bytes, with `compress` as `save`'s and `schema`,
+   * else the remote save's schema). */
+  export type Resolution =
+    | "keep-local"
+    | "take-remote"
+    | {
+        readonly merged: JsonValue | Uint8Array;
+        readonly schema?: number;
+        readonly compress?: "gzip" | "none";
+      };
+  /** `saves.conflict()` (since API_MINOR 51): this device's save (null when
+   * it had none) and the account's. */
+  export interface SaveConflict {
+    readonly local: SaveInfo | null;
+    readonly remote: SaveInfo;
+  }
   /** A save in the account's slot that the engine did not write (since
    * API_MINOR 8): a build of the game from before the engine saved it
    * (the JS SDK's `writeSave`, a ZIP archive with one `save.json`), or
@@ -2318,7 +3695,10 @@ declare module "starhermit:storage" {
    * game: read once signed in, then uploads conditional on the version they
    * were based on, debounced 2 s, at most every 30 s, queued while offline;
    * a failed read blocks uploads, local play goes on). At most 10 MiB of
-   * JSON (RangeError). The previous save is kept as a recovery checkpoint.
+   * JSON (RangeError); before API_MINOR 51 the runtime keeps only 2 MiB of
+   * JSON text and 100,000 values (a console warning says when a save is
+   * past them), from 51 the 10 MiB and 1,000,000 values. The previous save
+   * is kept as a recovery checkpoint.
    * The account's save replacing the device's (another device saved last)
    * shows in `load()`; `onStatus` hears the change. */
   export interface CloudSave {
@@ -2332,6 +3712,20 @@ declare module "starhermit:storage" {
      * once and only if the slot still holds that version; otherwise (or
      * without one) it is an ordinary save. */
     save(data: JsonValue, options?: { schema?: number; replaceForeign?: boolean }): void;
+    /** Since API_MINOR 51 (`SAVE_BYTES_MINOR`): `data` may be bytes (a
+     * `Uint8Array` or `ArrayBuffer`, read back as a `Uint8Array`), and
+     * `compress: "gzip"` gzips the data (bytes, or JSON's text) before it
+     * is kept. Either way the data is one file of the save's archive
+     * beside a tag (no base64, no JSON parse limits). Limits: at most
+     * 10 MiB less 64 KiB stored (the save's 10 MiB, its envelope aside),
+     * and with gzip at most 16 MiB before compression (RangeError). A
+     * game declaring an older minor, or an older runtime, reads such a
+     * save's data as its tag: bump `schema` when you start saving bytes
+     * so older builds of the game know the save is not theirs. */
+    save(
+      data: JsonValue | Uint8Array | ArrayBuffer,
+      options?: { schema?: number; replaceForeign?: boolean; compress?: "gzip" | "none" },
+    ): void;
     /** The account's slot holds a save the engine did not write (since
      * API_MINOR 8): it is never adopted or overwritten by itself. While it
      * is there `state()` is `"foreign"` and `status()` `"pending"`: saves
@@ -2354,6 +3748,22 @@ declare module "starhermit:storage" {
      * had none. */
     onConflict(listener: (local: Save, remote: Save) => Resolution | Promise<Resolution>): Unsubscribe;
     onStatus(listener: (status: SaveStatus, state: SyncState) => void): Unsubscribe;
+    /** Since API_MINOR 51 (`SAVE_RESOLVE_MINOR`): the conflict waiting for
+     * the game's answer, on any frame (the same object until it changes),
+     * or null when none waits (state() is not `"conflict"`, or the game
+     * answered). Each side's `schema`, `savedAt`, `byteSize` and `data`
+     * are the game's own; nothing of the account's is shown. From 1.51
+     * `state()` is `"conflict"` as soon as the game hears of one (its
+     * listeners included), and a listener returning nothing (undefined or
+     * null, as a WebAssembly game's callback does) is no answer: the
+     * conflict waits for another listener or `resolve`. */
+    conflict(): SaveConflict | null;
+    /** Since API_MINOR 51 (`SAVE_RESOLVE_MINOR`): answers the waiting
+     * conflict as a listener's answer does (the same checks; the account
+     * still takes only an upload based on its save). A TypeError when
+     * none waits (state() is not `"conflict"`, or it was answered) or for
+     * an answer that is none of `Resolution`'s. */
+    resolve(answer: Resolution): void;
   }
   export const saves: CloudSave;
 }
@@ -2423,8 +3833,9 @@ declare module "starhermit:scene" {
   //   under it;
   // - `TextureLoader.load(url, onLoad, onProgress, onError)`.
   // Texture coordinates keep the engine's convention at every minor (v
-  // from the image's first row, no `flipY`; three.js-built geometries and
-  // glTF files map as in three.js).
+  // from the image's first row; three.js-built geometries and glTF files
+  // map as in three.js); from API_MINOR 42 built-in maps honour a
+  // texture's `flipY` (a DataTexture's first row at v = 0).
 
   // -- Math -------------------------------------------------------------------
   // Since API_MINOR 18 the math classes are three.js r185's (src/math),
@@ -3180,7 +4591,7 @@ declare module "starhermit:scene" {
    * fragment's color and alpha straight (not premultiplied), combined
    * with what the target or window holds as `equation(source × src,
    * destination × dst)`. Min and max take no factors. The same on every
-   * backend (Vulkan, Direct3D 12, OpenGL ES, WebGL2, WebGPU). Before
+   * backend (Vulkan, Direct3D 12, Metal, OpenGL ES, WebGPU). Before
    * API_MINOR 20 a custom blended material is drawn with the transparent
    * ones (sorted, no depth written unless `depthWrite` says so); from it,
    * as in three.js, only with `transparent` (otherwise with the opaque
@@ -3355,8 +4766,35 @@ declare module "starhermit:scene" {
      * `NoColorSpace` (the default) as stored, for a material's `map` and
      * `emissiveMap`, `scene.background` and an environment made from it.
      * Older games' color maps are always sRGB. Data maps (normal,
-     * roughness, metalness, ambient occlusion) are read as stored. */
+     * roughness, metalness, ambient occlusion) are read as stored. Since
+     * API_MINOR 42 (`SRGB_TEXELS_MINOR`) an sRGB map is decoded texel by
+     * texel before it is filtered, as three.js r185's `SRGB8_ALPHA8`
+     * textures are (a red-green edge's midpoint is 188, not 147, red);
+     * the GPU holds an sRGB copy of the texture's texels for it while a
+     * material shows it so. Compressed textures are still filtered before
+     * they are decoded. It is read at every sync, as texture uniforms'
+     * (`HOOK_ACCESS_MINOR`) are: set after a load resolved, or after the
+     * texture was drawn, it applies from the next frame (three.js r185
+     * takes a change at the next upload, after `needsUpdate`; here
+     * `needsUpdate` is not needed for it). */
     colorSpace: string;
+    /** Since API_MINOR 42 (`TEXTURE_FLIP_Y_MINOR`; absent before): three.js
+     * r185's `flipY` for built-in materials' maps and a texture
+     * background. True (a loaded or canvas texture's default) shows the
+     * image's first row at the top (v = 1); false (a `DataTexture`'s
+     * default) at v = 0, the bottom. A `CompressedTexture`'s is false and
+     * not flipped (three.js cannot flip one). It takes effect when set
+     * (three.js: at the next upload). Code in a `ShaderMaterial` or hook
+     * samples at its own coordinates, as before. Older games have no
+     * `flipY`, and their DataTextures show their first row at the top.
+     * Since API_MINOR 44 (`PHYSICAL_MATERIAL_MINOR`) it also turns a
+     * latitude-longitude environment (`scene.environment`, `envMap`,
+     * `PMREMGenerator.fromEquirectangular`) and background: false shows the
+     * first row straight down, as three.js r185 uploads it (before 1.44 a
+     * DataTexture's first row was straight up whatever its `flipY`).
+     * HDRLoader's and EXRLoader's textures are top first with `flipY` true,
+     * so they show the same at every minor. */
+    flipY: boolean;
     /** Set to re-upload a canvas or data texture's pixels this frame (the
      * upload counts against the frame's 96 MiB upload bound, past which it
      * waits for a later frame, since API_MINOR 15); each `true`
@@ -3390,8 +4828,1015 @@ declare module "starhermit:scene" {
      * rotation, anisotropy, mapping, color space, mipmaps, name, userData
      * by JSON (since API_MINOR 18). */
     copy(source: Texture): this;
+    /** Engine extension (since API_MINOR 40, `COMPRESSED_TEXTURES_MINOR`;
+     * absent before): an alpha test (0 to 1; 0, the default, for none)
+     * whose coverage the texture's mips keep as they are made. A box
+     * filter thins a cut-out's strands (foliage, hair, fences, nets) until
+     * they vanish with distance; with the material's `alphaTest` here each
+     * mip level passes as much of each tile of the image as the full-size
+     * image does (Castaño 2010, per tile of a 4×4 grid, ties parted by a
+     * fixed pattern so it holds still), and colour is filled in under the
+     * holes so filtering at an edge never reaches a stray colour. For
+     * images loaded from the package (`TextureLoader`): set while one
+     * loads, or after (it then loads again, showing its image meanwhile).
+     * RangeError outside 0 to 1. A KTX2 texture keeps the mips it was
+     * packaged with (`engine.textures.cutouts`). */
+    preserveCoverage?: number;
+  }
+  /** A KTX2 file's BC blocks (three.js's `CompressedTexture` as its
+   * `KTX2Loader` makes it; since API_MINOR 40). Held as its blocks where
+   * `renderer.capabilities.compressedFormats` names its format, else
+   * unpacked to RGBA8 as it loaded (BC4 as (r, 0, 0, 1), BC5 as
+   * (r, g, 0, 1), as the GPU samples them); the image budget counts what
+   * is held. Its pixels never change. */
+  export class CompressedTexture extends Texture {
+    protected constructor();
+    /** `RGBA_S3TC_DXT1_Format` (BC1), `RGBA_S3TC_DXT5_Format` (BC3),
+     * `RED_RGTC1_Format` (BC4), `RED_GREEN_RGTC2_Format` (BC5) or
+     * `RGBA_BPTC_Format` (BC7). A BC5 texture as a material's `normalMap`
+     * has its z rebuilt from x and y since API_MINOR 43. */
+    readonly format: number;
+    readonly isCompressedTexture: true;
+    /** Engine extension: whether the device holds its blocks (false:
+     * unpacked to RGBA8). */
+    readonly isNative: boolean;
+  }
+  /** three.js r185's `CompressedArrayTexture` (since API_MINOR 43; the
+   * constructor throws a TypeError before): `depth` layers of
+   * `width × height` BC1, BC3, BC4, BC5 or BC7 blocks. `mipmaps` are its
+   * levels (`{ data, width, height }`, level 0 first, each level's data
+   * every layer's blocks one after another, layer 0 first, as three.js and
+   * KTX2 hold them). `KTX2Loader` makes one of a KTX2 array (`layerCount`
+   * past 1) or of a `.layers` file. A `ShaderMaterial`'s WGSL (or a material's `hooks`, its uniform) samples it as
+   * a `texture_2d_array<f32>`: `textureSample(t, t_sampler, uv, layer)`,
+   * `textureSampleLevel`, `textureSampleBias` and `textureSampleGrad`
+   * (a mipmap `minFilter` samples the layer's own levels, never another
+   * layer's; u and v wrap within the layer as `wrapS` and `wrapT` say),
+   * `textureLoad` (level 0), `textureDimensions` and `textureNumLayers`.
+   * The engine holds the layers as the cells of one image: as their blocks
+   * where `renderer.capabilities.compressedFormats` names the format
+   * (`isNative`; past 4,096 a side where the device holds it, so ten
+   * 2,048² layers keep their size), each layer keeping the levels that
+   * stay whole 4×4 blocks (2,048 to 4 for a 2,048² layer; the last levels
+   * sample as the 4×4 one); else unpacked to RGBA8 within 4,096 (from the
+   * first level whose layers fit). The image budget counts what it holds,
+   * its levels included. The game's blocks upload when a material first
+   * uses it, and again, all of them, after `needsUpdate`. Differences from
+   * a real array texture: no anisotropic filtering, and filtering stops at
+   * a layer's edge where u or v repeats. */
+  export class CompressedArrayTexture extends CompressedTexture {
+    constructor(mipmaps?: { data: ArrayBufferView; width: number; height: number }[], width?: number, height?: number, depth?: number, format?: number, type?: number);
+    readonly isCompressedArrayTexture: true;
+    mipmaps: { data: ArrayBufferView; width: number; height: number }[];
+    type: number;
+    /** three.js's; layers are never filtered across. */
+    wrapR: string;
+    readonly depth: number;
+    /** A layer's width and height, and the layers. */
+    readonly image: { width: number; height: number; depth: number };
+    /** Layers `addLayerUpdate` marked (three.js; the engine uploads every
+     * layer after `needsUpdate`). */
+    readonly layerUpdates: Set<number>;
+    addLayerUpdate(layerIndex: number): void;
+    clearLayerUpdates(): void;
+  }
+  /** three.js's compressed formats (since API_MINOR 40). */
+  export const RGBA_S3TC_DXT1_Format: 33777;
+  export const RGBA_S3TC_DXT5_Format: 33779;
+  export const RED_RGTC1_Format: 36283;
+  export const RED_GREEN_RGTC2_Format: 36285;
+  export const RGBA_BPTC_Format: 36492;
+  /** three.js's `KTX2Loader` addon (since API_MINOR 40; the constructor
+   * throws a TypeError before) for KTX2 files of BC1, BC3, BC4, BC5 and
+   * BC7 blocks, sRGB or linear, of one level or a full mip chain, without
+   * supercompression. three.js's transcodes Basis Universal (ETC1S and
+   * UASTC) payloads; this engine does not, and refuses such a file with an
+   * `EncodingError` that says so (package BC payloads instead:
+   * `engine.textures.compress=bc` makes them from PNG and WebP images at
+   * package time). Zstandard and ZLIB supercompression are refused the
+   * same way. The texture is held as its blocks where the device samples
+   * the format (Vulkan with `textureCompressionBC`, Direct3D 12, Metal on
+   * GPUs that sample BC, OpenGL ES with the S3TC, RGTC and BPTC
+   * extensions, WebGPU with `texture-compression-bc`), else unpacked to
+   * RGBA8 as it loads, so a game never fails for want of a format. Its
+   * image is the file's first level within 4,096 texels (files up to
+   * 16,384 a side load from their smaller levels), its mips the file's
+   * levels; a level 0 whose sides are not whole 4×4 blocks unpacks.
+   * A file whose data format descriptor says sRGB gives an
+   * `SRGBColorSpace` texture, as three.js's does. Errors are those of
+   * `TextureLoader`. Since API_MINOR 43 a KTX2 texture array (`layerCount`
+   * past 1) loads as a `CompressedArrayTexture`, as three.js's does (3D
+   * KTX2 files are refused, as three.js r185 has no compressed 3D
+   * texture), and so does a `.layers` file (engine extension: the KTX2
+   * array `engine.textures.compress=bc` made of its layer images, or where
+   * there is none, before packaging or for an `engine.textures.exact`
+   * one, its images themselves held unpacked: `format` `RGBAFormat`,
+   * `isNative` false). */
+  export class KTX2Loader {
+    constructor(manager?: unknown);
+    /** Engine extension: the largest side a texture unpacked to RGBA8
+     * keeps (0, the default, for the engine's 4,096): the file's larger
+     * levels are left out, which keeps a device without the format within
+     * its memory. */
+    maxUnpackedEdge: number;
+    /** three.js's; nothing to set here (no transcoder runs). */
+    setTranscoderPath(path: string): this;
+    setWorkerLimit(limit: number): this;
+    detectSupport(renderer: unknown): this;
+    detectSupportAsync(renderer: unknown): Promise<this>;
+    setPath(path: string): this;
+    dispose(): this;
+    loadAsync(path: string): Promise<CompressedTexture>;
+    /** three.js's `load(url, onLoad, onProgress, onError)` (`onProgress`
+     * is never called). */
+    load(path: string, onLoad?: (texture: CompressedTexture) => void, onProgress?: unknown, onError?: (error: Error) => void): void;
+  }
+  // -- Look assets (since API_MINOR 42, LOOK_ASSETS_MINOR) ------------------
+  // three.js r185's addons for colour-grading tables and HDR images,
+  // decoded natively. Below API_MINOR 42 none of these exist (an import of
+  // one fails to link). `load(url, onLoad, onProgress, onError)` reads the
+  // package file (`onProgress` is never called) and returns nothing usable:
+  // use `onLoad` or `loadAsync`. `setPath` prefixes the URLs.
+
+  /** three.js's `LUTCubeLoader` result; `texture1D` (an engine extension)
+   * for a .cube file with `LUT_1D_SIZE` and no `LUT_3D_SIZE`, which
+   * three.js refuses: `texture3D` is then null. `domainMin`/`domainMax`
+   * are read and, as three.js's `LUTPass`, not applied. */
+  export interface LUTCubeResult {
+    title: string | null;
+    size: number;
+    domainMin: Vector3;
+    domainMax: Vector3;
+    texture3D: Data3DTexture | null;
+    texture1D?: DataTexture;
+  }
+  /** three.js r185's `LUTCubeLoader`: Adobe/Resolve .cube tables (size
+   * 1–128; a 1D table up to 4,096 entries) as a `Data3DTexture` of
+   * `UnsignedByteType` (the default; values × 255 stored as a Uint8Array
+   * stores them) or `FloatType` (`setType`). */
+  export class LUTCubeLoader {
+    constructor(manager?: unknown);
+    type: number;
+    setType(type: number): this;
+    setPath(path: string): this;
+    parse(text: string): LUTCubeResult;
+    load(url: string, onLoad?: (result: LUTCubeResult) => void, onProgress?: unknown, onError?: (error: unknown) => void): void;
+    loadAsync(url: string): Promise<LUTCubeResult>;
+  }
+  /** three.js r185's `LUT3dlLoader`: .3dl tables (a grid line of size
+   * 1–128, then blue-fastest values scaled by the power of two at or above
+   * the largest). */
+  export class LUT3dlLoader {
+    constructor(manager?: unknown);
+    type: number;
+    setType(type: number): this;
+    setPath(path: string): this;
+    parse(text: string): { size: number; texture3D: Data3DTexture };
+    load(url: string, onLoad?: (result: { size: number; texture3D: Data3DTexture }) => void, onProgress?: unknown, onError?: (error: unknown) => void): void;
+    loadAsync(url: string): Promise<{ size: number; texture3D: Data3DTexture }>;
+  }
+  /** three.js r185's `LUTImageLoader`: a PNG or WebP image of a table's
+   * slices side by side (size² × size) or stacked (size × size²), size
+   * 1–128, read as three.js's canvas reads it (`flip` too). */
+  export class LUTImageLoader {
+    constructor(manager?: unknown);
+    flip: boolean;
+    setPath(path: string): this;
+    parse(data: ArrayLike<number>, size: number): { size: number; texture3D: Data3DTexture };
+    load(url: string, onLoad?: (result: { size: number; texture3D: Data3DTexture }) => void, onProgress?: unknown, onError?: (error: unknown) => void): void;
+    loadAsync(url: string): Promise<{ size: number; texture3D: Data3DTexture }>;
+  }
+  /** three.js r185's `LUTPass`: the shown color (clamped to 0..1) looked
+   * up in `lut` with trilinear interpolation between its entries (0 and 1
+   * on its first and last), mixed in by `intensity` (default 1), alpha
+   * kept. `lut` is a table's `Data3DTexture` (bytes, half floats or
+   * floats; a cube up to 128 a side) or a 1D table's `texture1D`. Assign it
+   * to `renderer.lut`. A table whose entries are exactly their own grid
+   * coordinates (an identity: bytes where 255·k/(size−1) is whole, or
+   * floats) is left out, so it changes no pixel; others run through the
+   * lookup, in half floats. */
+  export class LUTPass {
+    constructor(options?: { lut?: Data3DTexture | DataTexture | null; intensity?: number });
+    lut: Data3DTexture | DataTexture | null;
+    intensity: number;
+    enabled: boolean;
+    needsSwap: boolean;
+    clear: boolean;
+    renderToScreen: boolean;
+    readonly isPass: true;
+    setSize(width: number, height: number): void;
+    render(): void;
+    dispose(): void;
+  }
+  /** What `HDRLoader.parse` returns (three.js's `DataTextureLoader` data). */
+  export interface HDRTexData {
+    width: number;
+    height: number;
+    data: Uint16Array | Float32Array;
+    header: string;
+    gamma: number;
+    exposure: number;
+    type: number;
+    colorSpace: string;
+    minFilter: string;
+    magFilter: string;
+    generateMipmaps: boolean;
+    flipY: boolean;
+  }
+  /** three.js r185's `HDRLoader` (r180's new name for `RGBELoader`):
+   * Radiance RGBE .hdr images (flat or run-length encoded, `-Y h +X w`) of
+   * up to 4,096 on a side as a linear `DataTexture` of `HalfFloatType`
+   * (the default; values truncated to half floats as three.js's
+   * `DataUtils.toHalfFloat`, clamped at 65504) or `FloatType`
+   * (`setDataType`), filtered linearly without mipmaps, the file's top row
+   * first (shown upright, as three.js's with `flipY`). For a sky and an
+   * environment set `mapping = EquirectangularReflectionMapping` and use
+   * it as `scene.background`, `scene.environment` or with
+   * `PMREMGenerator.fromEquirectangular`. Large files: on the web a
+   * package file over 16 MiB is not fetched. */
+  export class HDRLoader {
+    constructor(manager?: unknown);
+    type: number;
+    setDataType(type: number): this;
+    setPath(path: string): this;
+    parse(buffer: ArrayBuffer | ArrayBufferView): HDRTexData;
+    load(url: string, onLoad?: (texture: DataTexture) => void, onProgress?: unknown, onError?: (error: unknown) => void): void;
+    loadAsync(url: string): Promise<DataTexture>;
+  }
+  /** three.js's deprecated name for `HDRLoader` (it warns once made). */
+  export class RGBELoader extends HDRLoader {}
+  /** three.js r185's `EXRLoader` for common OpenEXR files: single-part
+   * scanline images of up to 4,096 on a side, uncompressed or RLE, ZIPS
+   * or ZIP compressed, HALF or FLOAT channels (R, G, B with or without A;
+   * Y; Y, RY, BY), as a `DataTexture` of `HalfFloatType` (the default) or
+   * `FloatType` and of `outputFormat` (`RGBAFormat`, `RGFormat`,
+   * `RedFormat`). PIZ, PXR24, B44(A) and DWAA/DWAB compression, tiled,
+   * deep and multi-part files, UINT and subsampled channels are refused
+   * with an Error naming them. Rows are top first with `flipY` true, as
+   * HDRLoader's (three.js's are bottom first with `flipY` false, which
+   * shows the same); `header` holds the compression alone. */
+  export class EXRLoader {
+    constructor(manager?: unknown);
+    type: number;
+    outputFormat: number;
+    setDataType(type: number): this;
+    setOutputFormat(format: number): this;
+    setPart(part: number): this;
+    setPath(path: string): this;
+    parse(buffer: ArrayBuffer | ArrayBufferView): { header: { compression: string }; width: number; height: number; data: Uint16Array | Float32Array; format: number; colorSpace: string; type: number; minFilter: string; magFilter: string; generateMipmaps: boolean; flipY: boolean };
+    load(url: string, onLoad?: (texture: DataTexture) => void, onProgress?: unknown, onError?: (error: unknown) => void): void;
+    loadAsync(url: string): Promise<DataTexture>;
+  }
+  // -- Colour grading in place of tone mapping (since API_MINOR 43) ---------
+  /** 43 from host API 1.43 (undefined before: feature-detect with
+   * `import * as scene from "starhermit:scene"` and
+   * `scene.COLOR_LUT_MINOR !== undefined`). */
+  export const COLOR_LUT_MINOR: number;
+  /** `renderer.colorLut`'s value (since API_MINOR 43, `COLOR_LUT_MINOR`). */
+  export interface ColorLut {
+    /** The table: a cube (width, height and depth alike, 1..128; 32 is
+     * typical) of RGBA texels as bytes (`UnsignedByteType`, read as
+     * value / 255), half floats (`HalfFloatType`, a Uint16Array) or floats
+     * (stored as half floats), red along x, green along y, blue along z
+     * (three.js's `Data3DTexture` layout, as `LUTCubeLoader` gives). Its
+     * entries are linear light. Read again after `needsUpdate`; a disposed
+     * texture draws without the table. */
+    texture: Data3DTexture;
+    /** How linear scene light becomes the table's coordinates, each then
+     * clamped to 0..1 (0 the first entry, 1 the last, interpolated
+     * trilinearly between entries, as Unity's `ApplyLut3D` with its
+     * half-texel scale and offset samples it):
+     * - `"logc"`: Unity URP's `LinearToLogC` as URP compiles it
+     *   (`USE_PRECISE_LOGC` 0; ARRI LogC EI 1000):
+     *   `0.244161 · log10(max(5.555556 · x + 0.047996, 0)) + 0.386036` for
+     *   every x. This is how URP's HDR grading mode reads its internal
+     *   table, so a table baked by URP's `LutBuilderHdr` (grid coordinates
+     *   to linear with its `LogCToLinear`) matches URP's frames.
+     * - `"logc-precise"`: the same curve above `cut` 0.011361 and
+     *   `5.301883 · x + 0.092819` at or below it (`LinearToLogC_Precise`).
+     * - `"linear01"`: the light clamped to 0..1 as it is. */
+    input: "logc" | "logc-precise" | "linear01";
+    /** How much of the table's result is mixed over the untoned linear
+     * light (0..1, default 1): 0 shows the (vignetted) light as
+     * `NoToneMapping` would. */
+    amount?: number;
+    /** Unity URP's vignette on the linear light just before the lookup
+     * (URP's order), or null (the default: none). With uv 0..1 over the
+     * viewport from its bottom left (Unity's convention) and the aspect
+     * width / height of the drawing buffer:
+     * `d = abs(uv - center) · intensity · 3`, `d.x ·= aspect` when
+     * `rounded`, `f = saturate(1 − d·d) ^ (smoothness · 5)`,
+     * `light ·= mix(color, 1, f)`. */
+    vignette?: ColorLutVignette | null;
+  }
+  /** `ColorLut.vignette` (URP's `Vignette` override's fields). */
+  export interface ColorLutVignette {
+    /** The centre, 0..1 from the viewport's bottom left (default
+     * [0.5, 0.5]). */
+    center?: [number, number];
+    /** 0..1 (URP's intensity; 0 changes nothing). */
+    intensity: number;
+    /** 0.01..1 (URP's smoothness). */
+    smoothness: number;
+    /** Round on any aspect (default false: stretched with the viewport). */
+    rounded?: boolean;
+    /** The color at the edge (default black), its components used as given
+     * (URP's shader takes its Color's values unconverted). */
+    color?: Color | [number, number, number];
+  }
+
+  // -- The lens and the underwater light (since API_MINOR 44) ---------------
+  /** 44 from host API 1.44 (undefined before: feature-detect with
+   * `import * as scene from "starhermit:scene"` and
+   * `scene.LENS_EFFECTS_MINOR !== undefined`): `renderer.bokeh`,
+   * `renderer.lens` and `renderer.sensorNoise`. */
+  export const LENS_EFFECTS_MINOR: number;
+  /** 44 from host API 1.44 (undefined before): `renderer.underwater`. */
+  export const UNDERWATER_MINOR: number;
+  // -- Host API 1.46's scene minors (undefined before 46) ---------------------
+  /** `VideoTexture`. */
+  export const VIDEO_TEXTURE_MINOR: number;
+  // -- Host API 1.45's scene minors (undefined before 45) ---------------------
+  /** `BloomSettings.prefilter` and `knee`. */
+  export const BLOOM_PREFILTER_MINOR: number;
+  /** `imageUsage()`'s labels and texture names. */
+  export const IMAGE_LABELS_MINOR: number;
+  /** `BakedSkinnedAnimations.fromMatrices` and `matrixTable`. */
+  export const BAKED_MATRIX_TABLES_MINOR: number;
+  /** InstancedSkinnedMesh's root offsets. */
+  export const INSTANCED_ROOT_OFFSETS_MINOR: number;
+  // -- Host API 1.46's scene minors (undefined before 46) ---------------------
+  /** `renderer.motionBlur`. */
+  export const MOTION_BLUR_MINOR: number;
+  /** `renderer.compileAsync`. */
+  export const COMPILE_ASYNC_MINOR: number;
+  // -- Host API 1.47's scene minors (undefined before 47) ---------------------
+  /** `Object3D.motionVectors`. */
+  export const MOTION_VECTORS_MINOR: number;
+  /** `Object3D.motionScale`, `InstancedMesh.setMotionScaleAt`. */
+  export const MOTION_SCALE_MINOR: number;
+  /** `renderer.motionBlur`'s `camera`. */
+  export const MOTION_BLUR_CAMERA_MINOR: number;
+  /** `renderer.motionBlurActive`. */
+  export const MOTION_BLUR_ACTIVE_MINOR: number;
+  // -- Host API 1.48's scene minors (undefined before 48) ---------------------
+  /** `MeshPhysicalMaterial`'s subsurface settings and `renderer.subsurface`. */
+  export const SUBSURFACE_MINOR: number;
+  /** `MeshPhysicalMaterial.subsurfaceMethod`'s values (since API_MINOR 48). */
+  export type SubsurfaceMethod = "auto" | "screen" | "preintegrated";
+  // -- Host API 1.51's materials (engine extensions; absent before 51) --------
+  /** `MeshStandardMaterial.underwater`'s value (since API_MINOR 51,
+   * `MATERIAL_UNDERWATER_MINOR`): `true` for the defaults, or these. */
+  export interface MaterialUnderwater {
+    /** The share of the view's path through the water (from where the view
+     * enters it down to the surface) the material dims its light along and
+     * adds the water's scattered light over, seen from above the water
+     * (0..1). Default: 1 for a `transparent` material and when
+     * `renderer.underwater` has no starhermit:water `water`; 0 for an
+     * opaque material under such a body, whose surface already dims what
+     * it refracts along that path. */
+    view?: number | null;
+    /** Seen from above the water, the share of the light's way down through
+     * it (the sun's beam and the sky's light; 0..1) the material dims by,
+     * with the same default as `view`: a starhermit:water surface already
+     * dims an opaque material it refracts by its own estimate of that way,
+     * so such a material takes none of it there (one dimming, not two),
+     * its caustics kept. From under the water it takes all of it. */
+    sun?: number | null;
+    /** The caustics' strength times `renderer.underwater`'s (0..16,
+     * default 1; 0 the sun's light even). */
+    caustics?: number;
+  }
+  /** `MeshPhysicalMaterial.tissueFallback`'s values (since API_MINOR 51,
+   * `TISSUE_FALLBACK_MINOR`). */
+  export type TissueFallback = "auto" | "always" | "never";
+  /** `renderer.subsurface`'s value (since API_MINOR 48, `SUBSURFACE_MINOR`;
+   * an engine extension): subsurface scattering's screen-space pass. By
+   * default (null) materials of the "auto" method take it on the High and
+   * Ultra graphics levels (16 and 32 samples) and the pre-integrated
+   * profile on Low and Balanced; "screen" materials take it at every
+   * level. */
+  export interface SubsurfaceSettings {
+    /** false turns the pass off: every material takes the pre-integrated
+     * profile (default true). Anything but a boolean is a TypeError. */
+    enabled?: boolean;
+    /** The gather's taps per pixel, a whole number 4..48 (default the
+     * level's). More is smoother and slower; under temporal
+     * anti-aliasing (or an upscaler) the taps turn each frame, so fewer
+     * settle as well. */
+    samples?: number;
+  }
+  /** `renderer.motionBlur`'s value (since API_MINOR 46,
+   * `MOTION_BLUR_MINOR`; an engine extension): per-object, velocity-based
+   * motion blur. Each pixel is blurred along its motion: the motion its
+   * object drew in the velocity step (meshes, skins and instances that
+   * moved since the last frame), or the camera's where nothing drew (the
+   * background). The blur is the motion over the shutter, centred on where
+   * the pixel is now, in the window's pixels.
+   *
+   * It is a reconstruction filter (McGuire et al., "A Reconstruction
+   * Filter for Plausible Motion Blur", I3D 2012): the largest blur in each
+   * tile and its neighbours bounds the search, and a depth-aware gather lets
+   * a moving object smear over what is behind it, but not what is in front
+   * of it over the object. It runs on the linear light after temporal
+   * anti-aliasing (or the render scale's resampling), the post passes
+   * before the output and the depth of field, before automatic exposure,
+   * bloom and tone mapping, in window frames only; the game's 2D overlay
+   * (its HUD: `starhermit:draw`, `starhermit:ui`) is drawn after it and is
+   * never blurred. Under the reactive mask (transparent surfaces and
+   * particles) the blur fades by their coverage. A still scene is left
+   * exactly as it was. A camera cut (a new `renderer.camera`, or
+   * `renderer.resetHistory()`) blurs nothing that frame.
+   *
+   * It brings the velocity step along whatever `renderer.antialias` is,
+   * and needs half-float post buffers (a device without them leaves it out,
+   * with a note). Over the effect budget it is left out after bloom. The
+   * player's Options › Graphics › Motion blur (on by default) and Reduce
+   * motion turn it off, as a check's `--no-motion-blur` does; since
+   * API_MINOR 47 `renderer.motionBlurActive` tells the game (before, it
+   * was not told).
+   *
+   * What blurs follows the motion vectors: since API_MINOR 47 an object's
+   * `motionVectors` ("camera": it moves with the camera alone) and
+   * `motionScale` (a share of its own motion), and the blur's `camera`
+   * (false: the camera's motion does not blur).
+   *
+   * GPU time: `stats().gpu.passes.post`. */
+  export interface MotionBlurSettings {
+    /** The shutter, as a share of a frame, 0..1 (default 0.5: half a
+     * frame's motion, a 180° shutter); 0 turns the blur off. */
+    intensity?: number;
+    /** The gather's samples per pixel, a whole number 1..32 (default 8).
+     * More is smoother and slower. */
+    samples?: number;
+    /** The longest blur in the window's pixels, 1..128 (default 32);
+     * longer motion is shortened to it. */
+    maxPixels?: number;
+    /** 0 (the default): the shutter is this frame's, so at a higher frame
+     * rate a moving object blurs over a shorter distance (a real camera's
+     * shutter angle, as Unity URP's motion blur). 1..1000: the shutter is a
+     * frame at this rate instead, the motion scaled by `1 / (targetFps ×
+     * frame().delta)` (within 1/8..8), so the blur keeps its length at any
+     * frame rate. */
+    targetFps?: number;
+    /** Since API_MINOR 47 (`MOTION_BLUR_CAMERA_MINOR`; ignored before):
+     * whether the camera's motion blurs (default true). false takes it out
+     * of each pixel's motion, as HDRP's `cameraMotionBlur` off does: the
+     * camera's pans, turns and shakes leave the frame sharp (the background
+     * and what stands still never blur) and what moves of itself blurs by
+     * its own motion alone, as seen from the moving camera. Unity URP's
+     * motion blur has no such mode (its modes are the camera's motion alone,
+     * or the camera's and the objects'). Anything but true, false or
+     * undefined is a TypeError. */
+    camera?: boolean;
+  }
+  /** `renderer.bokeh`'s value (since API_MINOR 44, `LENS_EFFECTS_MINOR`):
+   * three.js r185 `BokehPass`'s `focus`, `aperture` and `maxblur`, as
+   * engine disc bokeh. A pixel's circle of confusion has a radius of
+   * `0.4 × width × min(c, maxblur)` pixels (as `BokehShader` spreads its
+   * taps across the image), `c` being three.js's `aperture × |focus −
+   * depth|` or, with `thinLens`, `aperture × |1 − focus / depth|` (the
+   * circle a thin lens draws, `aperture` the circle far beyond the focus),
+   * depth the view depth. Each pixel gathers `samples` taps on a
+   * golden-angle spiral out to the largest circle, a tap counting where
+   * its own circle reaches the pixel (a sharp surface in front keeps its
+   * edge), weighted by its circle's area with a slightly brighter rim. */
+  export interface BokehSettings {
+    /** The view depth in focus (above 0, default 1, three.js's); with
+     * autofocus, where it looks when its probe finds nothing. */
+    focus?: number;
+    /** default 0.025 (three.js's), 0..65504. */
+    aperture?: number;
+    /** default 1 (three.js's), 0..1: the largest circle, as a share of
+     * 0.4 × the width. */
+    maxblur?: number;
+    /** Gather taps, 1..64 (default 32). */
+    samples?: number;
+    /** default false: three.js's circle of confusion. */
+    thinLens?: boolean;
+    /** Autofocus (an engine extension): true, its settings, or false (the
+     * default). The focus eases toward the nearest view depth among 13
+     * taps of the scene's depth in a disc of `radius` (0..0.5 of the
+     * image's height, default 0.02) around `x`, `y` (0..1 from the image's
+     * top left, default the centre), clamped to `near`..`far` (default
+     * 0.1..1000), in log space with a time constant of `smoothing` seconds
+     * (0..60, default 1/3; 0 jumps), as a lens motor does. Assigning
+     * `renderer.bokeh` a new object starts it afresh (it jumps). The focus
+     * is kept on the GPU.
+     *
+     * Since API_MINOR 51 (`AUTOFOCUS_HINT_MINOR`; ignored before) the game
+     * may name its subject: `distance` (a view depth, as `focus`; above 0)
+     * or `target` (a world point, a Vector3 or {x, y, z}, its view depth
+     * taken each frame, so a moving fish stays in focus), not both (a
+     * TypeError). The focus then eases toward it with the same smoothing,
+     * clamped to `near`..`far`, in place of the probe's nearest depth; a
+     * target behind the camera, or no hint, leaves it to the probe. */
+    autofocus?: boolean | { x?: number; y?: number; radius?: number; smoothing?: number; near?: number; far?: number; distance?: number; target?: Vector3 | { x: number; y: number; z: number } | null };
+  }
+  /** `renderer.lens`'s value (since API_MINOR 44, `LENS_EFFECTS_MINOR`).
+   * With `r` a point's distance from the image's centre in units of its
+   * height (x scaled by the aspect), the point shows the image at
+   * `(1 + distortion · r²)` of its offset, scaled so the corners stay in
+   * frame (the centre is magnified); red is read `(1 −
+   * chromaticAberration · r² / 2)` nearer the centre and blue `(1 +
+   * chromaticAberration · r²)` farther, so fringes grow toward the
+   * corners. */
+  export interface LensSettings {
+    /** Barrel distortion, 0..1 (default 0). */
+    distortion?: number;
+    /** Chromatic aberration, 0..1 (default 0). */
+    chromaticAberration?: number;
+    /** Since API_MINOR 51 (`LENS_LIFT_MINOR`; ignored before): the shadow
+     * floor raised toward `color` (an array of 3 numbers or a Color, each
+     * 0..1; required), each shown value `c` becoming `c + color · (1 − c) ·
+     * amount` (`amount` 0..1, default 1), as an underwater or veiled lens
+     * lifts its blacks. It runs in the lens's step on the shown (encoded)
+     * image, after the distortion and chromatic aberration and before
+     * sensor noise, and needs no other lens setting; null, an amount of 0
+     * or a black colour draw nothing for it (no step, no cost). Read each
+     * frame. */
+    lift?: { color: Color | [number, number, number]; amount?: number } | null;
+  }
+  /** `renderer.sensorNoise`'s value (since API_MINOR 44,
+   * `LENS_EFFECTS_MINOR`): noise added to the shown image, mostly
+   * luminance, `intensity × (0.25 + 0.75 × (1 − smoothstep(0.02, 0.55,
+   * luma)))` strong (so strongest in the dark), never below 0. */
+  export interface SensorNoiseSettings {
+    /** 0..1 (default 0.02). */
+    intensity?: number;
+    /** The colour share, 0..1 (default 1; 0 grey noise). */
+    color?: number;
+    /** Fresh each frame (default true); false keeps one pattern. */
+    animated?: boolean;
+  }
+  /** `renderer.underwater`'s value (since API_MINOR 44, `UNDERWATER_MINOR`).
+   * The surface: `level`, or `heightfield` (with starhermit:water's
+   * ripples on top); `water` fills every unset field from a starhermit:water
+   * `Ocean` (its level, and the heights of the waves around the camera),
+   * `Pond` (its level and rectangle, its optics and ripples) or
+   * `WaterMaterial` (its optics and ripples; give the level or a
+   * heightfield). Fields set here win over the water's. */
+  export interface UnderwaterSettings {
+    /** A starhermit:water `Ocean`, `Pond` or `WaterMaterial`. */
+    water?: object | null;
+    /** The surface's height where no heightfield says otherwise (default 0,
+     * or the water's). */
+    level?: number;
+    /** Heights in a texture over a rectangle (row 0 at min z, bilinear
+     * between texels): `height` the channel holding them (0..3, default 0
+     * red), `depth` the channel holding the water's depth (null: water
+     * everywhere) with the water dry at or below `dry` (default 0), and
+     * `outsideDry` (default false: the level holds outside `bounds`). A
+     * FloatType or HalfFloatType DataTexture or render target. */
+    heightfield?: { texture: Texture; bounds: [number, number, number, number]; height?: number; depth?: number | null; dry?: number; outsideDry?: boolean } | null;
+    /** Without a heightfield: the level's water lies only inside these
+     * [minX, minZ, maxX, maxZ] (default unbounded, or a Pond's). */
+    bounds?: [number, number, number, number] | null;
+    /** Per unit, red, green and blue (0..100; default the water's, else
+     * [0.45, 0.07, 0.04]): absorption, and scattering ([0.002, 0.006,
+     * 0.007]); light is dimmed by exp(−(absorption + scattering) · length)
+     * and scattering is what lights the water. */
+    absorption?: [number, number, number];
+    scattering?: [number, number, number];
+    /** Toward the sun (default the water's, else (0.3, 0.8, 0.5)); its
+     * light, linear with its intensity (default the water's, else
+     * [3, 2.85, 2.63]); the sky's light in the water (default the water's,
+     * else [0.24, 0.38, 0.62]). Below the horizon the sun adds nothing. */
+    sunDirection?: Vector3 | [number, number, number];
+    sunColor?: Color | [number, number, number];
+    skyColor?: Color | [number, number, number];
+    /** The sun's scattered light's scale (light shafts; default 1). */
+    shafts?: number;
+    /** The caustics' strength (0..16, default 1: as the surface's
+     * curvature focuses the refracted sun; 0 even light). */
+    caustics?: number;
+    /** Henyey-Greenstein's anisotropy, 0..0.95 (default 0.6). */
+    anisotropy?: number;
+    /** starhermit:water's WaterMaterial ripples on the surface (its five
+     * trains at a wind `speed` and `direction` in radians, `scale` 0..16,
+     * default 1), null for none (default: the water's). */
+    ripples?: { scale?: number; speed?: number; direction?: number } | null;
+    /** Motes catching the sun near the eye: true, `{ density (0..1,
+     * default 0.02), size (default 0.005) }`, or false (the default). */
+    motes?: boolean | { density?: number; size?: number };
+    /** The march's steps (1..64, default 24) and reach (default 40). */
+    steps?: number;
+    reach?: number;
+    /** default 1.33. */
+    refractiveIndex?: number;
+    /** Since API_MINOR 52 (`UNDERWATER_HALF_MINOR`): the march's
+     * resolution. `"half"` marches a quarter of the pixels (each the ray
+     * through the scene's pixel at twice its coordinates) and brings them
+     * back with a depth-aware upsampling (the two nearest march texels on
+     * each axis, weighted bilinearly and by how near their view depth is
+     * to the pixel's, else the nearest in depth), so a stalk or fish before
+     * far water keeps its own fog; motes, a few pixels across, soften.
+     * `"full"` marches every pixel. `"auto"` (the default) is half below
+     * the galactic graphics level and full on the Ultra levels. Older
+     * games march every pixel. */
+    resolution?: "auto" | "full" | "half";
+    /** Seconds on the ripples' and motes' clock (default the water's, else
+     * the frame's time). */
+    time?: number;
+    /** How far above the surface the camera may be before nothing is drawn
+     * (default 1; only where the surface's height at the camera is known:
+     * an Ocean's, or a level without a heightfield). */
+    margin?: number;
+    /** default true. */
+    enabled?: boolean;
+  }
+
+  // -- Projected decals (since API_MINOR 43, DECALS_MINOR) ------------------
+  // Below API_MINOR 43 none of these exist: a named import fails to link,
+  // and a namespace import's `DECALS_MINOR` is undefined.
+
+  /** 43 from host API 1.43 (undefined before). */
+  export const DECALS_MINOR: number;
+  /** A DecalProjector's look. */
+  export interface DecalProjectorParameters {
+    /** The decal's image (its alpha the coverage; null white). Sampled at
+     * the decal's own coordinates the way up its `flipY` says (read when
+     * given; `set` again after changing it) and sRGB-decoded by its
+     * `colorSpace`, as texture uniforms are; its `offset`, `repeat` and
+     * `wrapS/T` do not apply. */
+    map?: Texture | null;
+    /** Tangent-space normal map (OpenGL convention) bending the lit
+     * surface under the decal, x and y times `normalScale` (default 1). */
+    normalMap?: Texture | null;
+    normalScale?: number;
+    /** Roughness times the map's green under the decal (lit decals). */
+    roughnessMap?: Texture | null;
+    /** Default 1 and 0. */
+    roughness?: number;
+    metalness?: number;
+    color?: ColorInput;
+    opacity?: number;
+    /** Lit by the scene's lights and shadows at the surface beneath it
+     * (default true; a MeshStandardMaterial's shading), or drawn as its
+     * color (false). Fixed when made. */
+    lit?: boolean;
+    /** NormalBlending (default), AdditiveBlending or MultiplyBlending (its
+     * color fades to white with its coverage: scorch marks and tracks
+     * darken what lies under them; unlit, unfogged). Fixed when made. */
+    blending?: Blending;
+    /** Radians between a surface's normal and the projector's +Z over
+     * which the decal fades out (default [π/3, 5π/12]: none past 75°, as
+     * normals rebuilt from the depth are a little noisy on surfaces seen
+     * edge-on). */
+    angleFade?: readonly [number, number];
+    /** Columns and rows of tiles in its maps (1 to 64; default [1, 1]). */
+    tiles?: readonly [number, number];
+    /** Decals it holds (1 to 65,536; default 1). Fixed when made. */
+    count?: number;
+  }
+  /** ENGINE EXTENSION (since API_MINOR 43; three.js has `DecalGeometry`
+   * but no projector): screen-space decals, as Unity's URP and HDRP draw
+   * them. Each decal is a box: the unit cube placed by its instance's
+   * matrix (`setMatrixAt`) and the projector's own transform (`scale`
+   * the box's size), projecting its map along its −Z axis onto the opaque
+   * surfaces inside it (u along +X, the image's top towards +Y). A ground
+   * decal is turned `rotation.x = -Math.PI / 2`. Each fragment of the
+   * box finds the scene's nearest opaque surface in `renderer.sceneDepth`
+   * (which the frame then draws first), its normal from the neighbouring
+   * pixels' depths, and is left out where that surface lies outside the
+   * box, has `receiveDecals` false, or faces away (`angleFade`). Lit
+   * decals are shaded at that surface's point and normal (shadows
+   * included), bent by `normalMap`, with `roughness`/`roughnessMap`.
+   *
+   * All of a projector's decals are one draw of a box each, so a battle's
+   * hundreds of scorch marks and tracks cost the pixels they cover (about
+   * six depth reads and a map read a pixel) and nothing per triangle of
+   * the ground; they draw with the transparent objects in `renderOrder`
+   * (default −1000, before others, so smoke draws over them), later decals
+   * over earlier ones. Their maps are sampled with the box's derivatives,
+   * so at a silhouette a decal may take a coarser mip level for a pixel.
+   * A RangeError or TypeError for parameters out of range. */
+  export class DecalProjector extends InstancedMesh {
+    constructor(parameters?: DecalProjectorParameters);
+    readonly isDecalProjector: true;
+    readonly lit: boolean;
+    /** Changes its look (all but `lit`, `blending` and `count`). */
+    set(parameters: DecalProjectorParameters): this;
+    /** Decal `index`'s tile of the maps (row by row from the top left). */
+    setTileAt(index: number, tile: number): this;
+    /** Decal `index`'s opacity (0 to 1, default 1), times the decal's: a
+     * mark fading out over its life. */
+    setOpacityAt(index: number, opacity: number): this;
+  }
+  /** three.js r185's `DecalGeometry` (examples/jsm, since API_MINOR 43):
+   * `mesh`'s triangles in world space (its `matrixWorld` as it is: update
+   * it first) clipped to the box of `size` at `position` turned by
+   * `orientation`, with uv across the box's x and y and the mesh's normals.
+   * Script work for each of the mesh's triangles. */
+  export class DecalGeometry extends BufferGeometry {
+    constructor(mesh?: Mesh, position?: Vector3, orientation?: Euler, size?: Vector3);
+  }
+
+  // -- Physical materials and array uniforms (since API_MINOR 44) ----------
+  /** 44 from host API 1.44 (undefined before): MeshPhysicalMaterial's ior,
+   * iridescence, transmission and translucency (see there). */
+  export const PHYSICAL_MATERIAL_MINOR: number;
+  /** 44 from host API 1.44 (undefined before): three.js's array uniforms
+   * (see `ShaderUniform`) and `starhermit.h`'s `uniform_set` into arrays. */
+  export const UNIFORM_ARRAYS_MINOR: number;
+
+  // -- Screen-space distortion (since API_MINOR 43, DISTORTION_MINOR) -------
+  /** 43 from host API 1.43 (undefined before). */
+  export const DISTORTION_MINOR: number;
+  export interface DistortionMaterialParameters {
+    /** Red and green push the scene behind right and up (0.5 none), alpha
+     * the coverage; sampled at the geometry's uv as stored. Null (default):
+     * a round bulge, strongest at the middle, fading to the edges. */
+    map?: Texture | null;
+    /** At a full push, this share of the screen's height at a view depth
+     * of one unit, less farther away (−10 to 10; default 0.05). */
+    strength?: number;
+    /** The bent scene's tint (default white). */
+    color?: ColorInput;
+    opacity?: number;
+    /** Map widths a second the map scrolls (`update(seconds)` advances it). */
+    scroll?: readonly [number, number];
+  }
+  /** ENGINE EXTENSION (since API_MINOR 43): a transparent ShaderMaterial
+   * drawing the scene behind it displaced (heat shimmer, shock waves,
+   * glass): `renderer.sceneColor` read at the fragment's window position
+   * pushed by its map times `strength` over the view depth, tinted, mixed
+   * in by its coverage (map alpha × `opacity` × the vertex/instance
+   * colour's alpha). It has `distortion` true and `depthWrite` false, so
+   * the colour it reads holds the transparent objects drawn before it; it
+   * is composited in the scene's linear light, before bloom, the grade and
+   * the tone mapping. Frames it draws in bring the scene-colour copy along
+   * (the post buffers and 8 bytes a pixel); where the device renders no
+   * half floats the colour stays black. GPU particle emitters take
+   * `distortion` too (`GPUParticleEmitterOptions.distortion`). */
+  export class DistortionMaterial extends ShaderMaterial {
+    constructor(parameters?: DistortionMaterialParameters);
+    readonly isDistortionMaterial: true;
+    set(parameters: DistortionMaterialParameters): this;
+    /** Advances the map's scroll by `seconds`. */
+    update(seconds: number): this;
+  }
+
+  // -- Alembic caches (since API_MINOR 42, ALEMBIC_MINOR) -------------------
+  // Baked simulations and animated meshes (fluid surfaces, splashes, cloth)
+  // played back; the engine's own (three.js r185 has no Alembic loader).
+  // Below API_MINOR 42 none of these exist: a named import fails to link,
+  // and a namespace import's `ALEMBIC_MINOR` is undefined, which is how a
+  // game built for older minors detects them.
+
+  /** 42 from host API 1.42 (undefined before: feature-detect with
+   * `import * as scene from "starhermit:scene"` and
+   * `scene.ALEMBIC_MINOR !== undefined`). */
+  export const ALEMBIC_MINOR: number;
+  /** 45 from host API 1.45 (undefined before): shared playback
+   * (`AlembicCache.clone()`, `timeOffset`, a path loaded twice shared),
+   * `alembicUsage()` and 256 caches (32 before). */
+  export const ALEMBIC_INSTANCES_MINOR: number;
+  /** Loads a package Alembic cache: a `.wabc` (tools/wabc.py bakes one
+   * from Blender or an OBJ sequence), or an `.abc` as Blender, Houdini and
+   * Maya export it (Ogawa, or classic HDF5 with superblock 0/1 and
+   * contiguous or compact datasets; converted as it loads, so a large one
+   * loads faster baked to `.wabc`). The file is read and parsed off the
+   * game's thread, at most 64 MiB, at most 1,048,576 vertices and
+   * 3,145,728 indices a sample and 65,536 samples a track; a game holds at
+   * most 32 caches and 256 MiB of them at once (`dispose()` frees one).
+   * Rejects with a `NotFoundError` for a missing file, a `SyntaxError` for
+   * an invalid or unsupported one and a `RangeError` past the limits. The
+   * cache starts at time 0, playing and looping.
+   *
+   * Since API_MINOR 45 (`ALEMBIC_INSTANCES_MINOR`) a game holds 256 caches
+   * (loaded files) and loading a path that is already loaded (and not yet
+   * disposed by all its caches) does not read it again: it gives a new
+   * cache over the same samples, as `clone()` does but at time 0 with its
+   * own materials, taking no slot and no file bytes. The 256 MiB of files
+   * stands; besides, a game holds at most 1,024 AlembicCaches (loads and
+   * clones) and 256 MiB of their decoders' state (`alembicUsage()`). */
+  export function loadAlembic(path: string): Promise<AlembicCache>;
+  /** What the game's Alembic caches hold against their limits (since
+   * API_MINOR 45). */
+  export interface AlembicUsage {
+    /** Loaded files, each one however many caches play it, and their
+     * most (256). */
+    readonly caches: number;
+    readonly maxCaches: number;
+    /** AlembicCaches (loads and clones) and their most (1,024). */
+    readonly players: number;
+    readonly maxPlayers: number;
+    /** The loaded files' bytes (each file once) and their most (256 MiB). */
+    readonly fileBytes: number;
+    readonly maxFileBytes: number;
+    /** What the caches' decoders hold (a vertex-animated track's base
+     * mesh, a surface track's last state; a whole-mesh track holds none)
+     * and its most (256 MiB; past it a sample still to decode throws a
+     * RangeError). */
+    readonly decoderBytes: number;
+    readonly maxDecoderBytes: number;
+    /** Sample geometries shown now, each shared by every cache of its
+     * file showing that sample (each counts against the mesh budget once). */
+    readonly geometries: number;
+  }
+  /** Since API_MINOR 45 (`ALEMBIC_INSTANCES_MINOR`): what the game's
+   * Alembic caches hold. */
+  export function alembicUsage(): AlembicUsage;
+  /** A mesh or points node of a cache. `name` and `path` are the
+   * archive's (`/Pond/Liquid`); transform-only nodes are folded into their
+   * children's transforms. */
+  export interface AlembicNode {
+    readonly name: string;
+    readonly path: string;
+    readonly kind: "mesh" | "points";
+    /** An ordinary Mesh (a MeshStandardMaterial shared by the cache's
+     * meshes at first) or Points (a PointsMaterial as wide as the cache's
+     * first point width). Assign any material (ShaderMaterial, hooks such
+     * as `light`); geometry, position, quaternion and scale are the
+     * cache's and replaced as samples change (move the cache instead).
+     * Since API_MINOR 45 `geometry` is the sample's own BufferGeometry,
+     * shared by every cache of the file showing that sample and swapped
+     * for the next sample's as the sample changes: read it, do not change
+     * it. */
+    readonly object: Mesh | Points;
+  }
+  /** A playing Alembic cache: a Group of its nodes' objects. Each sample
+   * replaces a node's BufferGeometry attributes whole (`position`,
+   * `normal`, `uv`, the index; topology may change every sample, as a
+   * fluid's does), uploaded as any geometry and counted against the
+   * game's mesh budget. A vertex's velocity (Alembic `.velocities`,
+   * Blender's `velocity` attribute: Mantaflow speed vectors or Geometry
+   * Nodes'), when the cache has them, is the geometry's `custom` attribute
+   * (3 numbers a vertex, units a second, in the node's space; custom
+   * materials read `Vertex.custom.xyz`). A sample without vertices keeps
+   * the last arrays and draws none of them (`drawRange` count 0). Only a
+   * node whose sample changed is touched.
+   *
+   * Since API_MINOR 45 (`ALEMBIC_INSTANCES_MINOR`) caches share: `clone()`
+   * gives another cache over the same loaded file (one of the game's 256
+   * caches however many play it), with its own `time`, `timeOffset`,
+   * `speed`, `loop`, `playing` and transform. A sample is decoded and
+   * uploaded once while any cache of the file shows it: the caches showing
+   * it draw one BufferGeometry (a sample without vertices is an empty one
+   * drawing nothing), so ten waterfalls on the same frame cost one mesh.
+   * Each cache keeps its own decoder (a surface track decodes in order
+   * from its last sample), so caches far out of phase each decode the
+   * samples none of the others shows. Disposing a cache leaves the others
+   * playing; the file and its samples go with the last of them.
+   *
+   * ```ts
+   * import { loadAlembic, scene } from "starhermit:scene";
+   * // One curtain, splash and droplet cache each, played by every fall.
+   * const [curtain, splash, drops] = await Promise.all(
+   *   ["fx/curtain.wabc", "fx/splash-low.wabc", "fx/drops.wabc"].map(loadAlembic));
+   * const falls = [];
+   * for (let i = 0; i < 10; i++) {
+   *   for (const layer of [curtain, splash, drops]) {
+   *     const fall = i === 0 ? layer : layer.clone();
+   *     fall.position.set(i * 12, 0, 0);
+   *     fall.timeOffset = i * 0.37; // out of phase: each its own sample
+   *     fall.speed = 0.9 + 0.02 * i;
+   *     scene.add(fall);
+   *     falls.push(fall);
+   *   }
+   * }
+   * // Later: each fall disposes on its own; the files go with the last.
+   * ```
+   */
+  export class AlembicCache extends Group {
+    /** `"AlembicCache"`. */
+    readonly type: string;
+    /** Seconds from the first sample to the end of the last (one sample
+     * interval after it, as an exporter's frame range: six frames at 24
+     * per second last 0.25 s); 0 for a static cache. */
+    readonly duration: number;
+    /** The archive time of the first sample, in seconds (the cache's time
+     * 0; 1/24 for a Blender export from frame 1). */
+    readonly startTime: number;
+    /** The sample shown, in seconds after the first: setting it is
+     * `setTime`. */
+    time: number;
+    /** Playback rate for `playing` (default 1; negative plays backwards). */
+    speed: number;
+    /** Whether time wraps within 0..duration (default true); otherwise it
+     * stops at the ends. */
+    loop: boolean;
+    /** Whether time advances by each update's delta × `speed` (default
+     * true), before the update callback. */
+    playing: boolean;
+    /** Shows the sample at `seconds` (wrapped when `loop`, else clamped
+     * to 0..duration). A RangeError for a non-finite time; a TypeError
+     * once disposed. */
+    setTime(seconds: number): void;
+    /** Since API_MINOR 45: seconds added to `time` to choose the sample
+     * shown (wrapped when `loop`, else clamped; default 0), so caches of
+     * one file play out of phase. `time` stays the playback clock. */
+    timeOffset: number;
+    /** Since API_MINOR 45: another cache over this one's loaded file
+     * (three.js's `clone`, which shares a mesh's geometry and material):
+     * at this cache's time, `timeOffset`, `speed`, `loop` and `playing`,
+     * with its transform and Object3D settings, its nodes' objects'
+     * settings and materials (shared), and clones of the game's own
+     * children unless `recursive` is false. It plays on its own from
+     * then. No file is read, no cache slot taken; a RangeError past 1,024
+     * caches, a TypeError once disposed. Below API_MINOR 45 a cache cannot
+     * be cloned (TypeError). */
+    clone(recursive?: boolean): this;
+    readonly nodes: readonly AlembicNode[];
+    /** The node of this name, or of this path. */
+    getNode(name: string): AlembicNode | undefined;
+    /** Frees the cache's samples and its nodes' geometries; it stops
+     * playing (call it when done: a cache is kept until then). Since
+     * API_MINOR 45 the samples other caches of the file show stay theirs,
+     * and the file goes with its last cache. */
+    dispose(): void;
   }
   /** A canvas's pixels; set `needsUpdate` after drawing to show changes. */
+  /** `VideoTexture`'s options (all optional). */
+  export interface VideoTextureOptions {
+    /** Start again at the end (default false). */
+    loop?: boolean;
+    /** Play as soon as it can (default true); otherwise at `play()`. */
+    autoplay?: boolean;
+    /** Leave the sound out (default false). */
+    muted?: boolean;
+    /** The sound's gain, 0 to 16 (default 1). */
+    volume?: number;
+    /** The bus the sound plays on (default "effects"). */
+    bus?: "music" | "effects" | "interface";
+    /** 0.0625 to 16 (default 1). The sound plays only at 1: at any other
+     * rate the picture plays alone. */
+    playbackRate?: number;
+  }
+  /** Since API_MINOR 46 (VIDEO_TEXTURE_MINOR; undefined before): three.js
+   * r185's `VideoTexture`, playing a video file itself rather than an
+   * HTMLVideoElement, with that element's controls. Usable as any
+   * material's `map` (or any texture slot), and in hooks and custom
+   * materials as any texture.
+   *
+   * `src` is a package file or one of the game's remote files
+   * (`engine.remote.files`; it plays once its bytes are all on the
+   * device, `files.fetch` makes them so ahead of time): a **WebM file of
+   * VP8 video** with Opus or Vorbis sound, or none. Since API_MINOR 55
+   * (`VIDEO_VP9_MINOR`) VP9 video too, profile 0 (8 bits, 4:2:0), of one
+   * size throughout (`-c:v libvpx-vp9 -pix_fmt yuv420p`): about half VP8's
+   * size for the same picture and up to twice its decoding time. Older
+   * games' VP9 files, MP4, H.264, AAC and AV1 are not played
+   * (patent-encumbered or not decoded; `cargo starhermit package` refuses
+   * them in a game at 46). Convert a
+   * clip with `ffmpeg -i in.mp4 -c:v libvpx -b:v 2M -c:a libopus out.webm`
+   * (add `-auto-alt-ref 0` for live-encoded clips; 1080p30 at 2 to 4 Mbit/s
+   * plays everywhere). Up to 4096 pixels a side, 4 videos at once, files
+   * up to 512 MiB.
+   *
+   * Natively the engine's own decoder plays it off the game's thread
+   * (bit-exact with libvpx; a 1080p30 frame takes a few milliseconds on a
+   * desktop core); in browsers the browser's decoder (WebCodecs, in the
+   * game's worker; for VP8 the engine's own where the browser has none, for
+   * VP9 `error` says the browser does not decode it). The
+   * texture shows nothing until the first frame is decoded, then, as each
+   * frame begins, the newest frame due by the video's clock: the frame
+   * time scaled by `playbackRate` while it plays, held to its sound's
+   * position while that plays (picture and sound within a frame of each
+   * other). The sound is a stream on `bus` (one of the game's 4 streams:
+   * with none left the video plays silently).
+   *
+   * Colours: Y'CbCr to R'G'B' by the file's colour description (Matroska
+   * `MatrixCoefficients`: 1 BT.709, 9 BT.2020, else BT.601, VP8's own;
+   * `Range` 2 full range, else limited 16 to 235), chroma upsampled
+   * bilinearly; the texture is RGBA8 holding those gamma-encoded values,
+   * `colorSpace` SRGBColorSpace (as browsers show video), linearly
+   * filtered without mipmaps (`generateMipmaps` false). */
+  export class VideoTexture extends Texture {
+    constructor(src: string, options?: VideoTextureOptions);
+    readonly isVideoTexture: true;
+    readonly src: string;
+    /** Plays from where it is (from the start once it ended). */
+    play(): Promise<void>;
+    pause(): void;
+    /** Seconds into the video; setting it seeks (0 to `duration`; the
+     * frame showing there shows once decoded, from the key frame before
+     * it). */
+    currentTime: number;
+    /** Seconds; NaN until the file was read. */
+    readonly duration: number;
+    readonly paused: boolean;
+    /** It played to its end (not looping). */
+    readonly ended: boolean;
+    loop: boolean;
+    playbackRate: number;
+    muted: boolean;
+    volume: number;
+    /** The video's size in pixels (0 until the file was read). */
+    readonly videoWidth: number;
+    readonly videoHeight: number;
+    /** Whether the file has a sound track. */
+    readonly hasAudio: boolean;
+    /** Why it cannot play (not WebM VP8, damaged, missing), else null. */
+    readonly error: string | null;
+    /** 4 (HAVE_ENOUGH_DATA) once a frame shows, else 0. */
+    readonly readyState: number;
+    /** three.js's; frames upload on their own. */
+    update(): void;
+    /** Stops the video and lets its image go. */
+    dispose(): void;
+  }
   export class CanvasTexture extends Texture {
     /** Makes the canvas's image (an empty canvas's once it has a size),
      * counted against the image budget at once: past it the constructor
@@ -3436,7 +5881,7 @@ declare module "starhermit:scene" {
      * values the game gave, and a `needsUpdate` uploads new ones exactly
      * (new data must be a Float32Array). NaN is held as 0 and infinities as
      * ±3.4e38. Where the device does not filter them linearly
-     * (OpenGL ES and WebGL2 without `OES_texture_float_linear`, Vulkan and
+     * (OpenGL ES without `OES_texture_float_linear`, Vulkan and
      * Metal where the device says, WebGPU without `float32-filterable`)
      * they sample nearest whatever the filters say; WebGPU without
      * `float32-filterable` holds them as half floats (where
@@ -3652,10 +6097,40 @@ declare module "starhermit:scene" {
       set data(value: Uint8Array | Uint8ClampedArray | Uint16Array | Float32Array | null);
     };
     /** Layers marked as changed (three.js); the next `needsUpdate`
-     * uploads the whole texture whichever are marked. */
+     * uploads the whole texture whichever are marked (since API_MINOR 43,
+     * with mipmaps, the marked layers alone, their levels made again, and
+     * the set is cleared). */
     readonly layerUpdates: Set<number>;
     addLayerUpdate(layerIndex: number): void;
     clearLayerUpdates(): void;
+    /** Since API_MINOR 43 (`ARRAY_MIPMAPS_MINOR`; absent before): three.js
+     * r185's mip levels, `{ data, width, height }` each (`width` and
+     * `height` a layer's at that level, `max(1, width >> k)` and
+     * `max(1, height >> k)`; `data` of every layer, layer after layer, in
+     * the texture's format and type), level 0 first, taken as given in
+     * place of `image.data` when not empty (r185's WebGLRenderer takes them
+     * for DataTextures and compressed array textures; the engine for array
+     * textures too). Give all or the first few; set `needsUpdate` after
+     * changing them.
+     *
+     * Mipmaps: with `generateMipmaps` (or `mipmaps` given) the texture has
+     * each layer's levels, made as it uploads (2 × 2 averages: values as
+     * they are, `SRGBColorSpace` colour in linear light), and again on
+     * `needsUpdate` (only the layers `addLayerUpdate` marked, if any). A
+     * mipmap `minFilter` (`NearestMipmapNearestFilter` and the others)
+     * then samples them in the material's WGSL: `textureSample` and
+     * `textureSampleBias` at the level the derivatives of `uv` choose,
+     * `textureSampleLevel` and `textureSampleGrad` at the level given, the
+     * nearest level or a blend of the two nearest as the filter says,
+     * clamped to the last; `textureDimensions(NAME, level)` is a level's
+     * size. Levels never blend across layers, and the engine chooses them
+     * from a layer's size (no anisotropic filtering). A layer keeps its
+     * levels down to one row tall (a layer wider than tall stops there;
+     * coarser levels sample as that one). The levels count against the
+     * image budget (about a third more). `FloatType` data (32-bit floats)
+     * has no mipmaps: the texture samples level 0. Levels are made when a
+     * material that samples the texture syncs. */
+    mipmaps: { data: Uint8Array | Uint8ClampedArray | Uint16Array | Float32Array; width: number; height: number }[];
   }
   /** Since API_MINOR 35 (`VOLUME_TEXTURES_MINOR`; a TypeError before):
    * three.js r185's `Data3DTexture`, a real 3D texture of `width × height ×
@@ -3739,7 +6214,18 @@ declare module "starhermit:scene" {
    * at the pole, as three.js's cube PMREM does; before, it read the
    * prefiltered image's first row at whatever longitude its normal's last
    * bits gave, on a room environment's floor up to about 20% short of
-   * three.js's diffuse light (and varying with the mesh). */
+   * three.js's diffuse light (and varying with the mesh). Since API_MINOR
+   * 44 (`PHYSICAL_MATERIAL_MINOR`) an image (`fromEquirectangular`,
+   * `fromCubemap`, or a texture as `scene.environment` or `envMap`) is
+   * prefiltered at its own size, as r185's `PMREMGenerator._setSize` makes
+   * it, on cube faces as its cube-UV texture lays them out, every lod kept
+   * and read as r185's `textureCubeUV` (neighbouring mips blended): faces of
+   * 2^⌊log2(width / 4)⌋ texels (a cube's own face size), 16 at least, so a
+   * surface smoother than about roughness 0.21 shows a 64-texel-wide
+   * image's own texels (before, its prefilter was made as for 256-texel
+   * faces); and a latitude-longitude texture whose `flipY` is false (a
+   * DataTexture's default) shows its first row straight down. Rooms and
+   * `fromScene` keep three's 256-texel faces. */
   export class PMREMGenerator {
     constructor(renderer?: Renderer);
     fromEquirectangular(texture: Texture): { readonly texture: Texture; readonly width: number; readonly height: number; dispose(): void };
@@ -3835,6 +6321,55 @@ declare module "starhermit:scene" {
      * and Metal 8), at most 8 everywhere; 4 until the runtime knows the
      * device (the first frame or two). */
     readonly maxColorAttachments?: number;
+    /** Since API_MINOR 40 (an engine extension; absent before): how
+     * `antialias: "taa"` runs here: "full" (half-float motion vectors and
+     * the temporal resolve) or "off" (no half-float color: FXAA stands in,
+     * noted in Options). A frame past the effect budget may still fall
+     * back for itself. */
+    readonly temporalAntialiasing?: "full" | "off";
+    /** Since API_MINOR 40 (`SCREEN_EFFECTS_MINOR`, an engine extension;
+     * absent before): how the screen-space effects run here: "full"
+     * (half-float color: reflections, illumination and exposure on linear
+     * light) or "reduced" (8-bit color: `ssr` and `ssgi` off, the
+     * environment, ambient light and occlusion standing in, and automatic
+     * exposure metering and scaling the tone-mapped image; noted in
+     * Options). */
+    readonly screenEffects?: "full" | "reduced";
+    /** Engine extension since API_MINOR 40 (`COMPRESSED_TEXTURES_MINOR`;
+     * absent before): the block-compressed formats this device holds as
+     * their blocks, of `"BC1"`, `"BC3"`, `"BC4"`, `"BC5"` and `"BC7"`;
+     * textures of other formats are unpacked to RGBA8 as they load. Empty
+     * until the runtime knows the device (the first frame or two). */
+    readonly compressedFormats?: readonly string[];
+  }
+  /** `renderer.ssr`'s settings (since API_MINOR 40). */
+  interface SSRSettings {
+    opacity?: number;
+    maxDistance?: number;
+    thickness?: number;
+    distanceAttenuation?: boolean;
+    fresnel?: boolean;
+    maxRoughness?: number;
+    steps?: number;
+  }
+  /** `renderer.ssgi`'s settings (since API_MINOR 40). */
+  interface SSGISettings {
+    giIntensity?: number;
+    radius?: number;
+    thickness?: number;
+    stepCount?: number;
+    aoIntensity?: number;
+    useTemporalFiltering?: boolean;
+  }
+  /** `renderer.exposure.auto`'s settings (since API_MINOR 40). */
+  interface AutoExposureSettings {
+    minEv?: number;
+    maxEv?: number;
+    speed?: number;
+    speedDown?: number;
+    compensation?: number;
+    night?: { minEv?: number; maxEv?: number };
+    daylight?: number | { readonly daylight: number };
   }
   /** Since API_MINOR 8: `RenderTarget`'s options (three.js's; others are
    * ignored). */
@@ -3847,14 +6382,30 @@ declare module "starhermit:scene" {
     /** Since API_MINOR 35: its depth as a texture (`DepthTexture`), which
      * makes `depthBuffer` true. */
     depthTexture?: DepthTexture | null;
+    /** Since API_MINOR 55 (`ASYNC_TARGETS_MINOR`; ignored before):
+     * `RenderTarget.asyncPipelines`. */
+    asyncPipelines?: boolean;
     /** `UnsignedByteType` (default): RGBA8 holding what the window would
      * show (tone mapped, sRGB-encoded). `HalfFloatType` (or `FloatType`,
      * taken as half floats before API_MINOR 34): linear light, not tone
-     * mapped, past 1 where it is (clamped to 0–65504, alpha 1 unless
-     * blended); where the device cannot render half floats it holds RGBA8
-     * (a warning says so) and, since API_MINOR 10, counts RGBA8's 4 bytes a
-     * pixel against the image budget (8 before). Built-in maps read either
-     * as sRGB-encoded images;
+     * mapped, past 1 where it is. Before API_MINOR 45 its passes clamp what
+     * they write to 0–65504 (negative and non-finite values 0, alpha 1
+     * unless blended), a custom material's fragment too, so a signed value
+     * such as a distance field loses its negative half. Since API_MINOR 45
+     * (`HALF_FLOAT_UNCLAMPED_MINOR`) passes write it as three.js does, as
+     * they write a `FloatType` target: a custom material's fragment as it
+     * is (negative values, values past 1 and alpha included, without fog),
+     * built-in materials' light unclamped, blended as before, on every
+     * backend and with or without `generateMipmaps`; RGBA16F holds it to
+     * half-float precision (past ±65504 is ±infinity). This is the game's
+     * own targets: those the engine's modules make for themselves (the
+     * sky, weather, water and volumes) keep the clamped output, so they
+     * draw as at 44. Where the device
+     * cannot render half floats it holds RGBA8 at every minor (a warning
+     * says so), written as an `UnsignedByteType` target is (tone mapped,
+     * sRGB-encoded, clamped to 0–1: negative values are 0 there too) and,
+     * since API_MINOR 10, counts RGBA8's 4 bytes a pixel against the image
+     * budget (8 before). Built-in maps read either as sRGB-encoded images;
      * custom materials' programs read the values as they are.
      *
      * Since API_MINOR 34 (`FLOAT_TARGETS_MINOR`) `FloatType` holds 32-bit
@@ -3864,12 +6415,12 @@ declare module "starhermit:scene" {
      * unclamped, negative values and alpha included, without fog, as
      * three.js's ShaderMaterial; built-in materials' light unclamped),
      * unblended on every device (a blended material's color replaces what
-     * is there: WebGPU blends no 32-bit floats and WebGL2 needs
-     * `EXT_float_blend`), and `textureLoad` reads exact values. Where the
+     * is there: WebGPU blends no 32-bit floats, nor does OpenGL ES
+     * without `EXT_float_blend`), and `textureLoad` reads exact values. Where the
      * device does not filter them linearly (`renderer.capabilities
      * .floatFilterable` false) they sample nearest whatever the filters
-     * say. Where it does not render them (`floatRenderable` false: WebGL2
-     * and OpenGL ES without `EXT_color_buffer_float`, WebGPU without
+     * say. Where it does not render them (`floatRenderable` false:
+     * OpenGL ES without `EXT_color_buffer_float`, WebGPU without
      * `float32-filterable`) the target holds the half floats of as many
      * channels, still written unclamped (blended materials blend there),
      * counting their bytes. With `generateMipmaps` an RGBA `FloatType`
@@ -3914,8 +6465,8 @@ declare module "starhermit:scene" {
      * never fall back, counting 2 and 1 bytes a pixel against the image
      * budget from the start (before API_MINOR 11 `UnsignedByteType`
      * with these formats was a TypeError). Where half floats do not
-     * render (WebGL2 without `EXT_color_buffer_float` or
-     * `EXT_color_buffer_half_float`, OpenGL ES likewise) RG16F and R16F
+     * render (OpenGL ES without `EXT_color_buffer_float` or
+     * `EXT_color_buffer_half_float`) RG16F and R16F
      * hold RGBA8 with a warning, as RGBA16F targets do,
      * and count its 4 bytes a pixel. Targets made before the game's first
      * frame (the runtime may not know the device yet) count the larger of
@@ -3960,6 +6511,20 @@ declare module "starhermit:scene" {
      * makes it again, cleared, its depth buffer the texture's; `dispose()`
      * disposes it with the target. */
     depthTexture: DepthTexture | null;
+    /** Since API_MINOR 55 (`ASYNC_TARGETS_MINOR`; absent before): whether
+     * passes into it, in a game declaring `engine.pipelines=async`, leave
+     * out the batches whose pipelines are still being made, as the window's
+     * passes do, rather than waiting for them (in browsers and on
+     * Direct3D 12; the other backends draw such passes whole). False by
+     * default: a pass into an unmarked target always draws whole, so what
+     * is drawn once (a baked map, a photograph) is never lost. Mark a
+     * target drawn again every frame (a mirror, a minimap). A pass leaving
+     * batches out still clears; one into a target with `generateMipmaps`
+     * whose mip pipeline is being made leaves the target as it was.
+     * `renderer.compileAsync(scene, camera, target)` resolves once a pass
+     * of the scene into it draws whole. Set it at any time (it holds for
+     * the passes after), or as a constructor option. */
+    asyncPipelines?: boolean;
     /** Where `renderer.render` draws once it is set as the render target
      * (three.js): x, y from the bottom left, width, height, in its pixels;
      * the whole target by default and after `setSize`. */
@@ -4035,8 +6600,8 @@ declare module "starhermit:scene" {
    * target's depth, 4 bytes a pixel, against the image budget; no further
    * image). Natively Vulkan samples a target's depth in place, OpenGL ES a
    * DEPTH_COMPONENT24 texture, Direct3D 12 a typeless depth's R32 or R24
-   * view and Metal its Depth32Float texture; in browsers WebGL2 a
-   * DEPTH_COMPONENT24 texture and WebGPU a depth24plus one. */
+   * view and Metal its Depth32Float texture; in browsers WebGPU a
+   * depth24plus one. */
   export class DepthTexture extends Texture {
     constructor(
       width: number,
@@ -4104,8 +6669,10 @@ declare module "starhermit:scene" {
     readonly depth: number;
     setSize(width: number, height: number, depth?: number): void;
   }
-  /** Loads package images (PNG or WebP; an animated WebP's first frame)
-   * through the engine's decoders. Loads requested at once read their
+  /** Loads package images (PNG or WebP; an animated WebP's first frame;
+   * since API_MINOR 43, `JPEG_IMAGES_MINOR`, JPEG too: `.jpg`, `.jpeg`,
+   * `.jpe` and `.jfif`, baseline or progressive, turned by their Exif
+   * orientation as browsers show them) through the engine's decoders. Loads requested at once read their
    * files side by side, each holding its file's size of the 64 MiB the
    * engine keeps for files being read; past that they wait for the ones
    * before them rather than fail. Their decoded pixels count against the
@@ -4126,7 +6693,15 @@ declare module "starhermit:scene" {
     loadAsync(path: string): Promise<Texture>;
     /** From API_MINOR 20 three.js's `load(url, onLoad, onProgress,
      * onError)` (`onProgress` is never called). Games declaring an older
-     * minor pass `onError` third: `load(path, onLoad, onError)`. */
+     * minor pass `onError` third: `load(path, onLoad, onError)`.
+     *
+     * Since API_MINOR 40 both also load `.ktx2` files of BC blocks, as
+     * `KTX2Loader` does (an engine extension), and a PNG or WebP image
+     * for which `starhermit package` made a KTX2 file
+     * (`engine.textures.compress`, the image's path with `.ktx2` added)
+     * loads that file in its place, or the image itself where that file
+     * fails to load. Images `engine.textures.exact` names get no KTX2 file
+     * and load byte for byte. */
     load(path: string, onLoad?: (texture: Texture) => void, onProgress?: unknown, onError?: (error: Error) => void): Texture;
   }
 
@@ -4192,8 +6767,11 @@ declare module "starhermit:scene" {
    * warning naming the image and the limit; one past the decoders' bounds
    * (16,384 pixels on a side, 16,777,216 in all) or with no image budget
    * left rejects the load with a RangeError naming the image and the
-   * limit. JPEG images are not decoded (the engine decodes PNG and WebP
-   * only); one, or an image that fails to decode or is missing, leaves its
+   * limit. JPEG images (baseline and progressive) decode the same way
+   * since API_MINOR 43 (`JPEG_IMAGES_MINOR`), their Exif orientation
+   * applied as `createImageBitmap` applies it, pixels as libjpeg-turbo
+   * decodes them; below 43 they are not decoded (the engine decodes PNG
+   * and WebP only); one, or an image that fails to decode or is missing, leaves its
    * maps out. `EXT_texture_webp`, required or optional, is read as
    * three.js reads it: the texture's WebP image first, its core `source`
    * when that fails (named in the warning). `KHR_lights_punctual`
@@ -4211,16 +6789,53 @@ declare module "starhermit:scene" {
    * way the model lights as three.js r185 lights it. A game
    * declaring an older minor loads the model without its lights (named in
    * the warning), whether the file uses or requires the extension (a
-   * required one failed to load before 1.20). Not applied: JPEG and other
-   * image formats (`KHR_texture_basisu`),
-   * `KHR_texture_transform`, UV sets past 0, other material extensions
-   * (clearcoat, transmission, sheen, …), cameras, animations, skins and
-   * morph targets. The rest of the model loads, and one console
+   * required one failed to load before 1.20). Not applied: JPEG (before
+   * API_MINOR 43) and other image formats (`KHR_texture_basisu`),
+   * `KHR_texture_transform` (before 1.44), UV sets past 0, other material
+   * extensions (clearcoat, transmission, sheen, … before 1.44), cameras,
+   * animations, skins and
+   * morph targets (since host API 1.40 morph targets load as three.js r185's
+   * GLTFLoader loads them: each primitive's POSITION and NORMAL targets,
+   * sparse or not, as relative `morphAttributes`, the mesh's `weights` and
+   * `extras.targetNames` as its influences and dictionary, a node's
+   * `weights` over them, and `weights` channels as
+   * `NAME.morphTargetInfluences` tracks). The rest of the model loads, and one console
    * warning per model names all that was not applied (also in `ignored`),
    * never silently. A file and its buffers are at most 64 MiB, and the
    * document within the reader's limits (1,048,576 vertices and 3,145,728
    * indices per primitive, 4,096 primitives, 16,384 nodes, 256 images,
    * 128 MiB of decoded buffers).
+   * From host API 1.44 (`PHYSICAL_MATERIAL_MINOR`) GLTFLoader is three.js
+   * r185's for physical materials: a material with KHR_materials_clearcoat,
+   * _dispersion, _iridescence, _sheen, _transmission, _volume, _ior,
+   * _specular or _anisotropy (and not unlit) is a `MeshPhysicalMaterial`
+   * with r185's settings for each (clearcoatFactor, clearcoatRoughnessFactor
+   * and their maps, clearcoatNormalMap with `clearcoatNormalScale` (scale,
+   * scale); dispersion (default 0); iridescence, iridescenceIOR, the
+   * thickness range (default [100, 400]) and maps; sheen 1 with sheenColor
+   * (default black), sheenRoughness (default 0) and maps; transmission and
+   * its map; thickness (default 0), thicknessMap, attenuationDistance
+   * (default Infinity) and attenuationColor; ior (default 1.5, 0 read as
+   * 1000); specularIntensity (default 1), specularColor and the
+   * specularIntensityMap and specularColorMap; anisotropy,
+   * anisotropyRotation and anisotropyMap), sheenColorMap and
+   * specularColorMap in `SRGBColorSpace` and the rest linear, as r185 sets
+   * them; such extensions may be required. A map's `KHR_texture_transform`
+   * gives it a texture of its own (r185's clone; each texture, transform
+   * and colour space loaded once more) with the transform's offset,
+   * rotation and scale as `offset`, `rotation` and `repeat`, and moves its
+   * `texCoord`. UVs are glTF's as written, every texture's `flipY` false;
+   * a primitive's `TANGENT` is its geometry's `tangent` (the physical
+   * program's vertex tangent, skinned as r185 skins it); and each
+   * primitive's material is r185's assignFinalMaterial's: without
+   * `TANGENT` a clone whose `normalScale.y` (and a physical one's
+   * `clearcoatNormalScale.y`) is negated, with `COLOR_0` one with
+   * `vertexColors`, one clone for each material and need; a material with
+   * a normal map on a primitive with `TANGENT` draws through the engine's
+   * physical program, which reads the vertex tangent (the built-in
+   * material derives its frame from the UVs). Below 1.44 these
+   * extensions, transforms and tangents are noted as not applied, and
+   * refused when required, as before.
    * Remote files (the document and its external buffers) are fetched
    * first (since API_MINOR 7, see `files`).
    * Rejects with a TypeError for a bad path, `NotFoundError` for a missing
@@ -4230,6 +6845,17 @@ declare module "starhermit:scene" {
     constructor();
     /** A prefix for the paths given to `load` and `loadAsync`. */
     setPath(path: string): this;
+    /**
+     * three.js r185's: the KTX2Loader for `KHR_texture_basisu` images (since host API 1.43; undefined before). The
+     * engine reads KTX2 images itself, so the loader given changes nothing and none is needed: from host API 1.43
+     * GLTFLoader loads KTX2 images of BC1, BC3, BC4, BC5 and BC7 blocks without supercompression (a texture's
+     * `KHR_texture_basisu` image first, then its WebP and core images where one fails, as Basis Universal ETC1S and
+     * UASTC images do), held as blocks where the device samples the format and unpacked to RGBA8 where not, counting
+     * what they hold (mips included) against the image budget; it loads the copy `starhermit package` made of a
+     * `.glb` or `.gltf` with `engine.textures.compress=bc` (`<file>.glb.ktx2.glb` or `<file>.gltf.ktx2.gltf`, e.g. `car.glb.ktx2.glb`, its embedded images compressed) in its
+     * place, and the KTX2 file packaged beside an external PNG or WebP image (`<image>.ktx2`) in the image's.
+     */
+    setKTX2Loader(loader: KTX2Loader | null): this;
     loadAsync(path: string): Promise<GLTF>;
     load(path: string, onLoad?: (gltf: GLTF) => void, onProgress?: unknown, onError?: (error: Error) => void): void;
   }
@@ -4467,6 +7093,17 @@ declare module "starhermit:scene" {
      * TypeError. Since API_MINOR 33 an InterleavedBufferAttribute too. */
     setAttribute(name: AttributeName, attribute: GeometryAttribute): this;
     getAttribute(name: AttributeName): GeometryAttribute | undefined;
+    /** Morph targets (since host API 1.40, three.js r185's): `position` (and `normal`) lists of attributes, one a
+     * target, each as many vertices as the geometry; a target's `name` keys its mesh's `morphTargetDictionary`.
+     * Meshes morph by their `morphTargetInfluences` in every pass's vertex stage (shadows and depth too), before
+     * skinning, through a morph texture (up to 1,024 targets and 2,048 rows of 2,048 texels: a header, the
+     * joints, and three texels a vertex a target, six with normals); one that does not fit is morphed on the CPU
+     * (a console warning once). Bounds (`computeBoundingBox`, `computeBoundingSphere`) take the targets in at
+     * full influence, as three.js's do. Copied and cloned with the geometry. `color` targets are not drawn. */
+    morphAttributes: { position?: BufferAttribute[]; normal?: BufferAttribute[]; [name: string]: BufferAttribute[] | undefined };
+    /** Whether the targets are displacements (true, as glTF's) or positions (false, three.js's default; the base
+     * then weighs 1 − the influences' sum). Since host API 1.40. */
+    morphTargetsRelative: boolean;
     /** A float `position` attribute of the points (z 0 for Vector2s), or,
      * when there is one, its first vertices set to them (as many as it
      * holds; a warning past it), as three.js (since API_MINOR 20):
@@ -5059,6 +7696,32 @@ declare module "starhermit:scene" {
     readonly type: "RoundedBoxGeometry";
     readonly parameters: { width: number; height: number; depth: number; segments: number; radius: number };
   }
+  /** Since API_MINOR 40 (`SKY_MINOR`; absent before): three.js r185's
+   * addon `Sky` (examples/jsm/objects/Sky.js), exported here as the engine
+   * has no addons path (and from `starhermit:sky` too): Preetham's
+   * analytic daylight over a unit box seen from inside, with r185's clouds
+   * and sun disc, its program in WGSL. Its box's corners go to the far
+   * plane (three.js's `gl_Position.z = gl_Position.w`, a hair inside it),
+   * so `sky.scale.setScalar(450000)` shows it whatever the camera's far;
+   * it is not frustum-culled. Set it through `sky.material.uniforms` as in
+   * three.js: `turbidity` (2), `rayleigh` (1), `mieCoefficient` (0.005),
+   * `mieDirectionalG` (0.8), `sunPosition` (a Vector3), `up` ((0, 1, 0)),
+   * `cloudScale` (0.0002), `cloudSpeed` (0.0001), `cloudCoverage` (0.4),
+   * `cloudDensity` (0.4), `cloudElevation` (0.5), `showSunDisc` (1) and
+   * `time` (0). Its light is linear and tone mapped as three.js's
+   * (`tonemapping_fragment`). For a physically based sky with the time of
+   * day see `starhermit:sky`'s `SkyAtmosphere`. */
+  export class Sky extends Mesh {
+    constructor();
+    readonly isSky: true;
+    static readonly SkyShader: {
+      readonly name: "SkyShader";
+      /** A new set of the uniforms at their defaults. */
+      readonly uniforms: Record<string, ShaderUniform>;
+      readonly vertexShader: string;
+      readonly fragmentShader: string;
+    };
+  }
 
   // -- Materials ----------------------------------------------------------------
   export interface MaterialParameters {
@@ -5104,6 +7767,8 @@ declare module "starhermit:scene" {
     depthTest?: boolean;
     /** Since API_MINOR 35: see `Material.colorWrite`. */
     colorWrite?: boolean;
+    /** Since API_MINOR 42: see `Material.forceSinglePass`. */
+    forceSinglePass?: boolean;
     /** The depth test's comparison (three.js `depthFunc`; a `DepthModes`
      * constant such as `LessDepth`). Default: `LessEqualDepth` from
      * API_MINOR 20 (three.js's, so of two coplanar surfaces the later
@@ -5173,6 +7838,30 @@ declare module "starhermit:scene" {
      * shadow maps and `renderer.sceneDepth` take it as before. Every
      * backend masks the color target's writes in the draw's pipeline. */
     colorWrite: boolean;
+    /** Since API_MINOR 42 (`DOUBLE_SIDE_PASSES_MINOR`; absent before):
+     * three.js r185's `forceSinglePass` (default false). A transparent
+     * `DoubleSide` material draws each object twice, its back faces and
+     * then its front faces, so its far side shows through its near side as
+     * three.js draws it; true draws it once with both sides, as older
+     * games' do. Shadow maps draw it once either way. */
+    forceSinglePass: boolean;
+    /** Since API_MINOR 43 (`DECALS_MINOR`; absent before), ENGINE
+     * EXTENSION: whether `DecalProjector`s land on this material's
+     * surfaces (default true). False (units over a scorched ground) marks
+     * its opaque surfaces in the scene-depth prepass (blue 1 in
+     * `renderer.sceneDepth`, 0 elsewhere), which decals read to leave them
+     * alone. */
+    receiveDecals: boolean;
+    /** Since API_MINOR 43 (`DISTORTION_MINOR`; absent before), ENGINE
+     * EXTENSION: the material distorts what lies behind it (default
+     * false). For a transparent material sampling `renderer.sceneColor`:
+     * when every object of a frame sampling it has `distortion`, the
+     * colour is copied before the first of them instead of before the
+     * first transparent object, so it holds the transparent objects drawn
+     * before them too (heat shimmer bending fire and smoke). Objects that
+     * sample it without `distortion` keep the older copy for all. See
+     * `DistortionMaterial`. */
+    distortion: boolean;
     /** Since engine 1.20.2 (any minor): see `MaterialParameters.depthFunc`.
      * Reads the default the game's minor takes until one is set. */
     depthFunc: DepthModes;
@@ -5224,10 +7913,15 @@ declare module "starhermit:scene" {
 
   // -- Custom materials (since API_MINOR 6) -------------------------------------
   // A game's WGSL (the WebGPU shading language; the subset starhermit-shader
-  // compiles: no switch, while, pointers or atomics) joined with the
-  // engine's mesh stages and compiled for every backend (SPIR-V, HLSL, GLSL
-  // ES 3.00, WGSL), so the same code draws on Vulkan, Direct3D 12, OpenGL
-  // ES, WebGPU and WebGL2. It is sandboxed: a part declares structs,
+  // compiles: no while, pointers or atomics; `switch` since engine 1.43, at
+  // every API_MINOR) joined with the engine's mesh stages and compiled for
+  // every backend (SPIR-V, HLSL, GLSL ES 3.00, WGSL), so the same code draws
+  // on Vulkan, Direct3D 12, Metal, OpenGL ES and WebGPU. A material's parts
+  // (its hooks, or a ShaderMaterial's vertexShader, fragmentShader and
+  // fogShader) are one module, each stage compiled from all of them: a
+  // struct, const or helper function declared in one part is visible in
+  // the others and is declared once (a second declaration of the name is
+  // an error, "declared twice in one scope"). It is sandboxed: a part declares structs,
   // constants and functions only (no variables, bindings, entry points or
   // attributes, no names the engine declares, nothing starting with `_`),
   // reads no engine globals but `uniforms` and its textures, and loops only
@@ -5248,25 +7942,42 @@ declare module "starhermit:scene" {
   //     color: vec4f, custom: vec4f, instance: vec4f, clip: vec4f,
   //     v0: vec4f, v1: vec4f, v2: vec4f, v3: vec4f,
   //     instance_color: vec4f, vertex_color: vec4f,
-  //     instance1: vec4f, instance2: vec4f, instance3: vec4f }
-  //     position and normal in object space; color the instance color times
+  //     instance1: vec4f, instance2: vec4f, instance3: vec4f,
+  //     skin_index: vec4u, skin_weight: vec4f, bind_position: vec3f }
+  //     position and normal in object space (skinned already on a
+  //     skinned mesh); color the instance color times
   //     the vertex color (when the material has vertexColors; white
   //     otherwise), each also given alone (instance_color, which includes
   //     the InstancedMesh's color, 0..65504, and vertex_color: a game may
   //     carry data in them and set color itself); custom the
   //     geometry's `custom` attribute (zeros without one); instance the
   //     InstancedMesh's `instanceCustom` slot 0 and instance1..3 its slots
-  //     1 to 3 (zeros otherwise); clip zero, or
+  //     1 to 3 (zeros otherwise; an animated InstancedSkinnedMesh's
+  //     slot 3 is its animation state, see InstancedSkinnedMesh);
+  //     skin_index and skin_weight the geometry's `skinIndex` (whole
+  //     numbers 0..65535) and `skinWeight` (0..1, in 1/65535 steps) on a
+  //     SkinnedMesh or an InstancedSkinnedMesh (since API_MINOR 43,
+  //     SKIN_ATTRIBUTES_MINOR; zeros on other meshes); bind_position
+  //     (since API_MINOR 45, HOOK_BIND_POSITION_MINOR; before it the
+  //     member is the game's error) the geometry's position before
+  //     skinning and morph targets on a SkinnedMesh or an
+  //     InstancedSkinnedMesh (`position` itself elsewhere): a hook may
+  //     mix the rest pose in, or key effects to it; clip zero, or
   //     set by the hook (w not 0) to place the vertex in clip space itself
   //     (depth -1..1 as view_projection() gives; the shadow pass ignores
   //     it); v0..v3 four varyings for the fragment stage.
   //   struct Surface { base_color: vec4f, emissive: vec3f, metalness: f32,
   //     roughness: f32, normal: vec3f, occlusion: f32, world: vec3f,
   //     uv: vec2f, color: vec4f, v0..v3: vec4f, front: bool }
+  //     (A MeshPhysicalMaterial's since API_MINOR 44 also has iridescence,
+  //     iridescence_thickness (nm), transmission and thickness: f32, its
+  //     settings times its maps, which the hook may change.)
   //     base_color linear after the map, color, opacity and vertex colors;
   //     emissive linear after its intensity and map; normal in world space
   //     after the normal map; occlusion 0..1 (1 none). The rest describe the
-  //     fragment (read-only).
+  //     fragment (read-only), but v0..v3, which arrive as the vertex
+  //     hook's varyings and go on, as the hook leaves them, to the light
+  //     hook's Light.
   //   struct Fragment { world: vec3f, normal: vec3f, uv: vec2f, color: vec4f,
   //     v0..v3: vec4f, front: bool, coord: vec4f }
   //     coord the fragment's window position (WGSL @builtin(position);
@@ -5283,7 +7994,22 @@ declare module "starhermit:scene" {
   //     surface's. The rest read-only: sun_direction toward the primary
   //     light, its color, the ambient color, and the fragment (normal the
   //     shading normal facing the viewer, the surface's base color and
-  //     varyings).
+  //     varyings). The primary light is the main light (see
+  //     main_light_direction): its direction, color and shadow come apart
+  //     here, and `shadow` already holds the light's `shadow.intensity`
+  //     (three.js r185's LightShadow.intensity: mix(1, shadow, intensity)),
+  //     so a partly shadowed main light needs no second, unshadowed fill
+  //     light. Since API_MINOR 43 (`HOOK_ACCESS_MINOR`) Light also has
+  //     `sun_diffuse: vec3f, sun_specular: vec3f` (before `ambient`): sun's
+  //     diffuse part (the standard BRDF's (1 - metalness) × base, Lambert's
+  //     and Phong's base, all of a toon surface's, times n·l and the light)
+  //     and the rest, its specular highlight; read-only (sun is what is
+  //     summed: `o.sun = l.sun_diffuse` drops the highlight, as URP's
+  //     _SPECULARHIGHLIGHTS_OFF). The environment's reflection stays in
+  //     `indirect`. v0..v3 are the surface hook's: what it writes to its
+  //     Surface's v0..v3 (from the vertex varyings, or set there) the
+  //     light hook reads (every minor), e.g. a mask kept apart from
+  //     base_color's alpha.
   //   struct Fog { color: vec3f, amount: f32, world: vec3f, depth: f32,
   //     coord: vec4f, camera: vec3f }               (since API_MINOR 9)
   //     color linear and amount 0 (none) to 1 (full): the scene's fog
@@ -5314,6 +8040,169 @@ declare module "starhermit:scene" {
   //                                      in view keeps its shadow solid
   //                                      (since API_MINOR 26; games below
   //                                      it may declare these names)
+  //   fn linear_fog() -> bool            whether this pass fogs in linear
+  //                                      light (drawn through post
+  //                                      buffers, tone mapped after) rather
+  //                                      than in display color (an engine
+  //                                      extension, since API_MINOR 40)
+  //   fn tone_mapped(c: vec3f) -> vec3f  a linear color tone mapped as
+  //                                      this fragment's is where the pass
+  //                                      draws straight (the renderer's
+  //                                      tone mapping and exposure; c for
+  //                                      a material not tone mapped; since
+  //                                      API_MINOR 40)
+  //   fn fog_amount(world: vec3f) -> f32 the scene's fog at a world point as
+  //                                      the pass fogs this material: 0
+  //                                      (none, and for `fog` false) to 1;
+  //                                      Fog's smoothstep from near to far
+  //                                      or FogExp2's 1 - exp(-(density ×
+  //                                      depth)²) of the view depth (an
+  //                                      engine function every minor has;
+  //                                      a fog hook's changes are not in it)
+  // The game's clock, since API_MINOR 49 (`HOOK_TIME_MINOR`; older games'
+  // programs neither have nor reserve these names: a hook calling one is
+  // refused as for any unknown name):
+  //   fn frame_time() -> f32             seconds of game time since the
+  //                                      first frame: frame().time in the
+  //                                      frame drawn (what onUpdate and
+  //                                      onRender read; paused while the
+  //                                      game is suspended), as an f32, so
+  //                                      a hook animated by it draws as one
+  //                                      reading a uniform the game set to
+  //                                      frame().time each frame, with no
+  //                                      uniform to set. Not wrapped: an
+  //                                      f32 holds it to about 1 ms after
+  //                                      2.3 hours and 8 ms after a day; a
+  //                                      game that needs finer steps in long
+  //                                      sessions keeps a wrapped uniform
+  //   fn frame_delta() -> f32            seconds since the frame before
+  //                                      (frame().delta; 0 on the first)
+  //                                      Both the same in every hook (vertex,
+  //                                      surface, light, fog and a
+  //                                      ShaderMaterial's), both stages and
+  //                                      every pass a hook runs in: the lit
+  //                                      pass, shadow maps, the depth and
+  //                                      normal prepasses, render targets.
+  //                                      Motion vectors draw the mesh's own
+  //                                      placement there (no hook runs), so a
+  //                                      vertex hook's motion by time is not
+  //                                      in them, as with any vertex hook.
+  //                                      A caster marked static keeps its
+  //                                      cached shadow (its hook's time is
+  //                                      not watched, as uniforms are not)
+  // The lights, since API_MINOR 43 (`HOOK_ACCESS_MINOR`; older games'
+  // programs neither have nor reserve these names):
+  //   struct PunctualLight { direction: vec3f, radiance: vec3f }
+  //   fn main_light_direction() -> vec3f toward the main light (Light's
+  //                                      sun_direction): the scene's first
+  //                                      directional light, shadow-casting
+  //                                      or not
+  //   fn main_light_color() -> vec3f     its color × intensity (three.js's
+  //                                      directLight.color; Light's
+  //                                      sun_color); black without one
+  //   fn main_light_shadow(world: vec3f) -> f32
+  //                                      its shadow at any world point (1
+  //                                      lit, 0 shadowed): the cascade
+  //                                      holding the point, filtered as the
+  //                                      receivers' lookups are (the shadow
+  //                                      map type, radius, bias and
+  //                                      intensity; PCF's noise and the
+  //                                      receiver plane's slope this
+  //                                      fragment's), with no normal offset
+  //                                      (normalBias); 1 where it casts no
+  //                                      shadow, outside its maps or
+  //                                      without a main light, whatever the
+  //                                      material's receiveShadow. At the
+  //                                      fragment's own world point it is
+  //                                      Light's `shadow` when normalBias
+  //                                      is 0.
+  //   fn punctual_light_count() -> u32   the other lights' slots the pass
+  //                                      takes (Light's `direct`:
+  //                                      directional, point, spot and
+  //                                      hemisphere lights after the main
+  //                                      light, a slot each, and a
+  //                                      LightProbe, two slots, in the
+  //                                      scene's order: the 16 light slots'
+  //                                      first, then the up to 64 clustered
+  //                                      point and spot lights; at most 80,
+  //                                      the engine's limit, past which
+  //                                      lights are left out). The main
+  //                                      light (the first directional
+  //                                      light: the sun) is never among
+  //                                      them, so slot 0 is the next light
+  //                                      the scene holds. It is the same
+  //                                      for every pixel of a draw (read
+  //                                      from the pass's uniforms). A loop
+  //                                      runs to a constant, so loop to 80u
+  //                                      and leave at the count:
+  //                                        let count = punctual_light_count();
+  //                                        for (var i = 0u; i < 80u; i++) {
+  //                                          if (i >= count) { break; }
+  //                                          let p = punctual_light(i, l.world);
+  //                                          ...
+  //                                        }
+  //                                      (a break on a uniform value keeps
+  //                                      control flow uniform, so
+  //                                      textureSample and derivatives
+  //                                      after the loop still work; runtimes
+  //                                      before 1.44.0 refused them, at
+  //                                      every minor. A break on a
+  //                                      per-pixel value, such as a light's
+  //                                      radiance, does not: skip a light
+  //                                      by multiplying by 0 instead). Lights
+  //                                      past the count give zero
+  //                                      radiance. Unlike the engine's own
+  //                                      lighting, which culls the
+  //                                      clustered lights per screen tile,
+  //                                      such a loop visits every light
+  //   fn punctual_light(i: u32, world: vec3f) -> PunctualLight
+  //                                      light i at a world point: the
+  //                                      direction toward it and its
+  //                                      radiance (color × intensity times
+  //                                      the distance decay, the distance
+  //                                      window and a spot's cone, as the
+  //                                      engine lights a surface; no
+  //                                      shadow). A hemisphere light's slot
+  //                                      and i past the count give zero
+  //                                      radiance, and from API_MINOR 44
+  //                                      (`HOOK_ACCESS_FIXES_MINOR`) a
+  //                                      LightProbe's two slots too (older
+  //                                      games' read its coefficients as a
+  //                                      point light's, light where none
+  //                                      is lit). A point light at
+  //                                      intensity 0 keeps its slot and
+  //                                      gives zero. Lambert diffuse in
+  //                                      three.js's units is base / PI ×
+  //                                      max(dot(n, direction), 0) ×
+  //                                      radiance; add main_light_*'s for
+  //                                      the main light.
+  //   fn punctual_light_shadow(i: u32, world: vec3f) -> f32
+  //                                      light i's shadow at a point, as
+  //                                      main_light_shadow's (point, spot
+  //                                      and directional lights' maps, a
+  //                                      clustered spot's in the shadow
+  //                                      atlas); 1 for a light without one
+  //                                      (and from API_MINOR 44 for a
+  //                                      LightProbe's slots)
+  // The shadow functions read the shadow maps, which only the lit pass has:
+  // they are for the light and fog hooks and a ShaderMaterial's fragment
+  // (and functions those call); the vertex and surface hooks, which the
+  // shadow pass also runs, may not call them (a SyntaxError naming the
+  // part). The rest work in every hook.
+  // All of a material's parts (vertex, surface, light, fog; vertexShader,
+  // fragmentShader, fogShader) compile as one WGSL module with the
+  // engine's: a struct, constant or function one part declares is seen by
+  // the others and is declared once, and no part may declare a name the
+  // engine declares (the structs, functions and constants above and the
+  // engine's own, e.g. `decode`, `tone`, `PI`, which code may call) or a
+  // name the shading languages' generated code takes: one starting with
+  // `_` or `p_`, or `a`, `l`, `o` or `v` and a digit (module-scope names;
+  // locals and members may). WGSL's keywords and reserved words (the
+  // WGSL specification's list, e.g. `patch`, `target`, `set`, `filter`,
+  // `type`) name nothing, as browsers' WebGPU refuses them. Uniform,
+  // texture and define names also may not be `sampler`, `texture_2d`,
+  // `ptr`, `atomic` or a WGSL type name, contain `__`, end in `_` or pass
+  // 64 bytes. WGSL's `radians(x)` and `degrees(x)` work at every minor.
   // Textures are RGBA8 as uploaded (a Uint8Array DataTexture's bytes as
   // they are, read as 0..1; since API_MINOR 25 a float or half-float
   // DataTexture's values as they are, below 0 and above 1, in half-float
@@ -5325,6 +8214,29 @@ declare module "starhermit:scene" {
   // level 0 only (the literal 0); x and y are clamped into the texture on
   // every runtime (WebGPU included), so outside it they read the texel at
   // its edge.
+  // Color spaces: since API_MINOR 43 (`HOOK_ACCESS_MINOR`), as three.js
+  // r185's WebGLRenderer uploads an SRGBColorSpace texture as
+  // SRGB8_ALPHA8, a texture uniform whose `colorSpace` is SRGBColorSpace is
+  // sampled sRGB-decoded (linear, decoded texel by texel before
+  // filtering, as built-in maps are; the GPU holds an sRGB copy of its
+  // texels while a material samples it so), and others as stored; read
+  // when the material syncs, so a changed `colorSpace` applies from the
+  // next frame. A block-compressed texture (KTX2 or `starhermit package`'s
+  // BC images) decodes too, so a hook reads the same linear values in a
+  // packaged build as from the PNG in development (within the blocks'
+  // loss): its blocks in the sRGB block format where the device samples it
+  // (BC1, BC3, BC7), else unpacked into an sRGB copy (BC4, BC5, or no such
+  // format), both decoded before filtering. The sRGB copy takes image
+  // memory beside the texture's own; where the renderer has no room left
+  // for it (a game near its image budget), the texture's reads
+  // (textureSample*, textureLoad) are decoded after filtering instead, as
+  // built-in maps are then (the same within filtering's blend of encoded
+  // texels); runtimes before 1.44.0 read it as stored there, at every
+  // minor. Float and render-target
+  // textures and depth and 3D textures have no sRGB copy and read as
+  // stored. Before 43 every
+  // texture reads as stored (an image's sRGB bytes undecoded: decode with
+  // srgb_to_linear).
   // Texture coordinates are WGSL's: (0, 0) is the image's first row as
   // uploaded (an image file's top, a DataTexture's first row of data) and v
   // grows down it. The geometry's uv arrives turned to that convention
@@ -5332,7 +8244,12 @@ declare module "starhermit:scene" {
   // replaced by 1 - v), so sampling with them shows a texture as a
   // built-in map does; coordinates a hook computes itself (an atlas cell, a
   // texel of data) count rows from the first. Ported three.js GLSL that
-  // computes v upward from the bottom (or reads vUv.y) uses 1 - v.
+  // computes v upward from the bottom (or reads vUv.y) uses 1 - v. A
+  // render target's first row is the top of what was drawn into it, so
+  // an area drawn through `renderer.setViewport(x, y, w, h)` (from the
+  // bottom left, as three.js) into a target H high lies at v from
+  // (H - y - h) / H to (H - y) / H; the 1 - v of a three.js port's atlas
+  // region counted from the bottom (`v0 = y / H`) puts it there.
   // Porting three.js GLSL, two differences to watch:
   //   - vUv.y is 1.0 - uv.y here (uv.x is the same): a gradient, stripe or
   //     mask over vUv.y reads `let v = 1.0 - f.uv.y;` (Vertex, Surface and
@@ -5391,7 +8308,9 @@ declare module "starhermit:scene" {
    * maps that is the 16 a WebGL2 fragment stage is sure to sample; since
    * API_MINOR 34 a `ShaderMaterial`, which replaces the material's maps,
    * up to 12, the sixth on taking the maps' places, all readable in both
-   * stages; hooks keep 5; API_MINOR 35 keeps 12: with the four shadow
+   * stages; hooks keep 5 at every minor, as a hooked material's fragment
+   * stage already samples its seven map slots, five textures and four
+   * shadow maps, the 16 WebGL2 promises; API_MINOR 35 keeps 12: with the four shadow
    * maps a fragment stage then samples the 16 WebGPU, WebGL2, OpenGL ES
    * and Vulkan are sure of, so pack more as the layers of an array
    * texture or the channels of one). A `DataArrayTexture` (since API_MINOR 25) or a
@@ -5401,9 +8320,20 @@ declare module "starhermit:scene" {
    * member takes whole vec4 slots, 16,384 bytes in all since API_MINOR 10
    * (4,096 before; 1,024 vec4s, 256 matrices: WebGL2's least uniform block):
    * a larger block is refused (`compile()` throws a SyntaxError, the
-   * material draws without its program). */
+   * material draws without its program).
+   *
+   * Since API_MINOR 44 (`UNIFORM_ARRAYS_MINOR`), three.js's other array
+   * values too: a Float32Array of any length and an array of numbers are
+   * packed four floats to a vec4 (`array<vec4f, ⌈n / 4⌉>`, element `i`
+   * read as `u[i / 4][i % 4]`), and an array of Vector2, Vector3, Color
+   * (linear) or Vector4 takes a vec4 each (`array<vec4f, n>`, their
+   * components first). Every array is read afresh each frame, so changing
+   * its elements in place (`value[3] = 1`, `value.set(floats)`,
+   * `value[1].copy(v)`) shows the next frame, as in three.js. Older games
+   * refuse those values (a TypeError naming the uniform). */
   export interface ShaderUniform {
-    value: number | Vector2 | Vector3 | Vector4 | Color | Quaternion | Matrix4 | Texture | null | readonly Vector4[] | readonly Matrix4[] | Float32Array;
+    value: number | Vector2 | Vector3 | Vector4 | Color | Quaternion | Matrix4 | Texture | null | readonly Vector4[] | readonly Matrix4[] | Float32Array
+      | readonly number[] | readonly (Vector2 | Vector3 | Color | Vector4)[];
   }
   /** The game's WGSL hooked into a built-in material (three.js
    * `onBeforeCompile`, cleanly). */
@@ -5425,9 +8355,13 @@ declare module "starhermit:scene" {
   export interface ShaderMaterialParameters extends MaterialParameters {
     uniforms?: Record<string, ShaderUniform>;
     defines?: Record<string, number | boolean>;
-    /** WGSL declaring `fn vertex(v: Vertex) -> Vertex` (optional). */
+    /** WGSL declaring `fn vertex(v: Vertex) -> Vertex` (optional). It
+     * joins `fragmentShader` (and `fogShader`) in one module, as hooks'
+     * parts do: helpers, structs and consts declared in either are visible
+     * in both and declared once, not in each. */
     vertexShader?: string;
-    /** WGSL declaring `fn fragment(f: Fragment) -> vec4f`. Since
+    /** WGSL declaring `fn fragment(f: Fragment) -> vec4f`, in one module
+     * with `vertexShader` (see there). Since
      * API_MINOR 38 (`MRT_MINOR`) it may instead return a struct the same
      * code declares, each member a `vec4f` with one `@location(n)` (`n` 0
      * to 7, each once, 0 among them; the only attributes a game's WGSL
@@ -5468,7 +8402,22 @@ declare module "starhermit:scene" {
      * as before. Post effects tone map the composite either way. */
     straightToneMapping: boolean;
   }
+  /** `normalMapType`'s values (three.js's; since API_MINOR 44). */
+  export const TangentSpaceNormalMap: 0;
+  export const ObjectSpaceNormalMap: 1;
   export interface MeshStandardMaterialParameters extends MaterialParameters {
+    /** Since API_MINOR 51 (`MATERIAL_UNDERWATER_MINOR`); see the class. */
+    underwater?: boolean | MaterialUnderwater | null;
+    /** Since API_MINOR 44; see the class. */
+    lightMap?: Texture | null;
+    lightMapIntensity?: number;
+    alphaMap?: Texture | null;
+    alphaHash?: boolean;
+    displacementMap?: Texture | null;
+    displacementScale?: number;
+    displacementBias?: number;
+    normalMapType?: number;
+    envMapRotation?: Euler;
     /** 0–1 (default 0). */
     metalness?: number;
     /** 0–1 (default 1). */
@@ -5501,6 +8450,10 @@ declare module "starhermit:scene" {
   /** Metallic/roughness (glTF-style) shading with three.js's maps. */
   export class MeshStandardMaterial extends Material {
     constructor(parameters?: MeshStandardMaterialParameters);
+    /** Since API_MINOR 44 (`PHYSICAL_MATERIAL_MINOR`) a metalness between 0
+     * and 1 draws through the physical program, for three.js r185's
+     * image-based light (its dielectric and metallic scattering apart; the
+     * built-in split sum is r185's at 0 and 1). */
     metalness: number;
     roughness: number;
     emissive: Color;
@@ -5508,7 +8461,16 @@ declare module "starhermit:scene" {
     emissiveIntensity: number;
     /** Tangent-space normals (OpenGL convention: green up), x and y scaled
      * by `normalScale` (default (1, 1); flip y for maps with green down);
-     * the tangent frame comes from screen-space derivatives. */
+     * the tangent frame comes from screen-space derivatives. z is read
+     * from blue, except that since API_MINOR 43 a map of BC5 blocks (red
+     * and green alone: a `RED_GREEN_RGTC2_Format` `CompressedTexture`, or
+     * the KTX2 file `starhermit package` makes of an
+     * `engine.textures.normals` image) has its z rebuilt from the unscaled
+     * x and y, `sqrt(max(0, 1 − x² − y²))`, for every material that takes
+     * a normal map and their hooks. three.js r185's `WebGLRenderer` reads
+     * such a map's z from blue (0, so its normals point into the surface);
+     * its node materials rebuild it only for a map marked
+     * `NormalRGPacking`. Before 43 BC5 maps draw as they did, z −1. */
     normalMap: Texture | null;
     normalScale: Vector2;
     /** Roughness times the map's green, metalness times its blue (glTF;
@@ -5553,23 +8515,418 @@ declare module "starhermit:scene" {
     wireframeLinewidth: number;
     wireframeLinecap: string;
     wireframeLinejoin: string;
+    /** Since API_MINOR 44: a light map (default null) whose rgb times
+     * `lightMapIntensity` (default 1) is indirect diffuse irradiance, as
+     * three.js r185's lights_fragment_maps adds it (its UVs, `uv`, and its
+     * own transform; sRGB-decoded when its colorSpace says so). Kept and
+     * not drawn before 44. */
+    lightMap: Texture | null;
+    lightMapIntensity: number;
+    /** Since API_MINOR 44: opacity times the map's green (alphamap_fragment;
+     * default null), before `alphaTest` and in the shadow maps. */
+    alphaMap: Texture | null;
+    /** Since API_MINOR 44: three.js r185's alpha hashing (default false):
+     * a fragment whose alpha is below a stable hash of its object-space
+     * position (`getAlphaHashThreshold`) is discarded, in the shadow maps
+     * too. */
+    alphaHash: boolean;
+    /** Since API_MINOR 44: moves each vertex along its normal by the map's
+     * red (level 0) times `displacementScale` (default 1) plus
+     * `displacementBias` (default 0), before a vertex hook, in every pass
+     * (displacementmap_vertex). The normals are not changed (as in
+     * three.js). */
+    displacementMap: Texture | null;
+    displacementScale: number;
+    displacementBias: number;
+    /** Since API_MINOR 44: `TangentSpaceNormalMap` (0, the default) or
+     * `ObjectSpaceNormalMap` (1): the map's normals in the object's space,
+     * turned by its normal matrix (normal_fragment_maps). */
+    normalMapType: number;
+    /** Since API_MINOR 44: turns the material's own `envMap` (not
+     * `scene.environment`, which `scene.environmentRotation` turns) as
+     * three.js r185 does (the Euler's rotation, transposed; a CubeTexture
+     * mirrored in x). One for each material. */
+    envMapRotation: Euler;
+    /** ENGINE EXTENSION (three.js r185 has none), since API_MINOR 51
+     * (`MATERIAL_UNDERWATER_MINOR`; absent before): `true` (or
+     * `MaterialUnderwater`) lights the material as the water of
+     * `renderer.underwater` lights what lies in it, seen from above the
+     * surface or below it; null or false (the default) draws it exactly as
+     * before. Each frame, with `renderer.underwater` set and enabled
+     * (wherever the camera is: its `margin` is the screen pass's alone), a
+     * fragment under its wet water (its level or heightfield, plus
+     * starhermit:water's ripples; dry where the heightfield's depth says
+     * so or outside its bounds) takes the same optics as the underwater
+     * light's screen pass:
+     * - the primary light it reflects (`Light.sun`; the scene's main
+     *   light, its direction else the water's `sunDirection`) dimmed by
+     *   exp(−(absorption + scattering) · path) along that light's beam
+     *   refracted by `refractiveIndex` from the surface down to it, and on
+     *   faces looking up (by smoothstep(0.05, 0.85, n.y)) focused into
+     *   caustics as the surface's curvature (the heightfield's and the
+     *   ripples') bends the beam, times `caustics` and the setting's own;
+     * - its sky, ambient and environment light (`Light.indirect`) dimmed by
+     *   the depth above it; its other lights (`Light.direct`) as they are;
+     *   seen from above, both dimmings by the `sun` share (by default none
+     *   for an opaque material under a starhermit:water body, whose surface
+     *   dims it once; the caustics kept);
+     * - seen from above the water (the camera not under its surface), all
+     *   its light dimmed along `view`'s share of the view's path from the
+     *   surface down to it, and the light the water scatters toward the eye
+     *   along it added (the sun's, Henyey-Greenstein's, and the sky's). A
+     *   camera under the surface leaves that path to the screen pass.
+     *
+     * It applies after the material's light hook, in the lit pass only.
+     * The material draws through a program of the engine's (as hooks do)
+     * with `shUnderwater` and `shUnderwaterField` among its uniforms (the
+     * engine's names there), the heightfield taking one of its five
+     * texture slots. A non-boolean is checked as `MaterialUnderwater`
+     * (TypeError, RangeError). A MeshStandardMaterial with neither hooks
+     * nor physical settings draws the built-in shading with it. */
+    underwater: boolean | MaterialUnderwater | null;
   }
   export interface MeshPhysicalMaterialParameters extends MeshStandardMaterialParameters {
     /** 0–1 (default 0). */
     clearcoat?: number;
     /** 0–1 (default 0). */
     clearcoatRoughness?: number;
+    /** Since API_MINOR 44 (`PHYSICAL_MATERIAL_MINOR`); see the class. */
+    ior?: number;
+    iridescence?: number;
+    iridescenceIOR?: number;
+    iridescenceThicknessRange?: [number, number];
+    iridescenceMap?: Texture | null;
+    iridescenceThicknessMap?: Texture | null;
+    transmission?: number;
+    transmissionMap?: Texture | null;
+    thickness?: number;
+    thicknessMap?: Texture | null;
+    attenuationColor?: ColorInput;
+    attenuationDistance?: number;
+    dispersion?: number;
+    translucency?: number;
+    translucencyColor?: ColorInput;
+    translucencyDistortion?: number;
+    translucencyPower?: number;
+    translucencyScale?: number;
+    translucencyAmbient?: number;
+    translucencyWrap?: number;
+    translucencyShadow?: number;
+    subsurface?: number;
+    subsurfaceColor?: ColorInput;
+    subsurfaceRadius?: Vector3 | Color;
+    subsurfaceRadiusScale?: number;
+    subsurfacePostScatter?: number;
+    subsurfaceTransmission?: number;
+    subsurfaceMethod?: SubsurfaceMethod;
+    /** Since API_MINOR 51 (`TISSUE_FALLBACK_MINOR`); see the class. */
+    tissueFallback?: TissueFallback;
+    sheen?: number;
+    sheenColor?: ColorInput;
+    sheenColorMap?: Texture | null;
+    sheenRoughness?: number;
+    sheenRoughnessMap?: Texture | null;
+    specularIntensity?: number;
+    specularIntensityMap?: Texture | null;
+    specularColor?: ColorInput;
+    specularColorMap?: Texture | null;
+    anisotropy?: number;
+    anisotropyRotation?: number;
+    anisotropyMap?: Texture | null;
+    clearcoatMap?: Texture | null;
+    clearcoatRoughnessMap?: Texture | null;
+    clearcoatNormalMap?: Texture | null;
+    clearcoatNormalScale?: Vector2;
+    reflectivity?: number;
   }
-  /** A standard material with a clear coat over it (three.js
-   * `MeshPhysicalMaterial`: `clearcoat`, `clearcoatRoughness`; its other
-   * physical properties are kept but not drawn: sheen, iridescence,
-   * transmission, thickness, specular and anisotropy are not supported,
-   * so `sheen`, `iridescence` and their colors, maps and ranges change
-   * nothing). */
+  /** A standard material with three.js r185's physical extensions
+   * (`MeshPhysicalMaterial`): a clear coat (`clearcoat`,
+   * `clearcoatRoughness`) at every minor; since API_MINOR 44
+   * (`PHYSICAL_MATERIAL_MINOR`) also `ior` (and `reflectivity`, its alias),
+   * iridescence, transmission, sheen, specular intensity and colour,
+   * anisotropy and the clearcoat's maps as r185 draws them, and the
+   * engine's thin-tissue translucency.
+   *
+   * Before API_MINOR 44 none of the settings past the clear coat are drawn
+   * (and they have no defaults: undefined until set).
+   *
+   * From API_MINOR 44 a physical material whose `ior` is not 1.5 or whose
+   * `iridescence`, `transmission` or `translucency` is above 0, that has
+   * `hooks`, or that has any of the sheen, specular, anisotropy or
+   * clearcoat map settings (or MeshStandardMaterial's light map, alpha
+   * map, alphaHash, displacement map, normalMapType or envMapRotation) set
+   * off its default (a colour, vector or rotation once read), draws
+   * through a program of the engine's (as hooks do): its settings in a
+   * uniform named `shPhysical`, its maps (`shPhysicalMaps…`, each distinct
+   * texture once, and `shPhysicalAtlas`) and, with transmission,
+   * `renderer.sceneColor` among its textures; those uniform names are the
+   * engine's there. The program binds five textures of its own, the
+   * hooks' first: the maps' distinct textures take what the hooks' and
+   * the scene's colour leave, and when they are more, the last of those
+   * slots is one atlas holding the rest (a render target the engine draws
+   * them into, a cell each of the largest map's side (a power of two, at
+   * most 1024; the atlas at most 4096), 8 bits a channel (sRGB-encoded,
+   * read decoded; the alpha the sheen roughness and specular intensity
+   * maps read in a cell of its own), with a mip chain, read as each map's transform, wrapping
+   * and filters say: filtering does not cross a repeating map's edge, and
+   * anisotropic filtering is not applied), drawn before the frame's sync
+   * the first time a material needs it and again when one of its maps
+   * changes (a material's first frame shows its atlas maps the next
+   * frame). So a fully mapped physical material fits with up to three
+   * hook textures with transmission and four without (with five hook
+   * textures, or four and transmission, its maps are not drawn). A
+   * hooked physical material's surface hook may read and change the
+   * `Surface`'s `iridescence`, `iridescence_thickness` (nm),
+   * `transmission`, `thickness`, `sheen_color` (sheenColor × sheen),
+   * `sheen_roughness`, `specular_color`, `specular_intensity`,
+   * `anisotropy` (the vector: strength × direction in the tangent frame),
+   * `clearcoat`, `clearcoat_roughness` and `clearcoat_normal` (world, as
+   * the surface's front faces), set from the settings and maps before it
+   * runs, e.g. a thickness from a varying.
+   *
+   * Tangents (three.js USE_TANGENT): from API_MINOR 44 a geometry's
+   * `tangent` attribute (four floats, w the handedness; what
+   * `computeTangents` makes) is uploaded as its custom attribute when it
+   * has none (so hooks read it as `Vertex.custom`), and such a material
+   * without hooks takes it as the vertex tangent for its normal map,
+   * anisotropy and clearcoat normal map where it has a normal map or
+   * anisotropy, as three.js does (not skinned or morphed: three.js skins
+   * it); else the frame comes from screen-space derivatives
+   * (getTangentFrame). A material without hooks drawn on a geometry with a
+   * custom attribute of its own reads that as the tangent. */
   export class MeshPhysicalMaterial extends MeshStandardMaterial {
     constructor(parameters?: MeshPhysicalMaterialParameters);
     clearcoat: number;
     clearcoatRoughness: number;
+    /** Since API_MINOR 44: the index of refraction (default 1.5), 1 to
+     * 2.333: the dielectric specular color is ((ior − 1) / (ior + 1))²
+     * (0.04 at 1.5), and transmission refracts by it. */
+    ior: number;
+    /** Since API_MINOR 44: a thin film's strength, 0–1 (default 0), as
+     * three.js r185's iridescence_fragment draws it (`evalIridescence`:
+     * Belcour and Barla's thin-film interference, the film over a
+     * dielectric base of the ior's specular color and a metallic base of
+     * the base color, mixed by metalness), its Fresnel taking the place of
+     * Schlick's in direct and image-based specular light. Times
+     * `iridescenceMap`'s red. */
+    iridescence: number;
+    /** Since API_MINOR 44: the film's index of refraction (default 1.3). */
+    iridescenceIOR: number;
+    /** Since API_MINOR 44: the film's thickness in nanometres (default
+     * [100, 400]): the second without `iridescenceThicknessMap`, else from
+     * the first to the second by its green. A thickness of 0 shows no
+     * film. */
+    iridescenceThicknessRange: [number, number];
+    iridescenceMap: Texture | null;
+    iridescenceThicknessMap: Texture | null;
+    /** Since API_MINOR 44: how much light passes through, 0–1 (default 0;
+     * times `transmissionMap`'s red), as three.js r185's
+     * transmission_fragment draws it: the diffuse light mixed toward the
+     * scene behind, read where the refracted view ray leaves the volume
+     * (`thickness` along it), times the base color, Beer–Lambert
+     * attenuation and one minus the environment BRDF. Above 0 the
+     * material draws after the opaque objects and before the transparent
+     * ones (three.js's transmissive list, whatever `transparent` says),
+     * reading the scene through `renderer.sceneColor` (see there: render
+     * targets read the last frame's, and a device without half-float
+     * color reads black). As three.js r185's transmission pass, the frame
+     * first draws the background and the opaque objects into a
+     * transmission target of its own (four samples whatever the frame's,
+     * half floats, with a mip chain), then double-sided transmissive
+     * objects' back faces (transparent ones blended); transmissive
+     * materials read it as r185 reads its target (`textureBicubic` at
+     * log2(width) × roughness × clamp(2 ior − 2, 0, 1)), so rough
+     * transmission blurs, while `renderer.sceneColor`'s other readers keep
+     * its copy and sampler. The thickness is scaled by the object's scale
+     * (its world matrix's columns; an InstancedMesh's object's, not its
+     * instances'), and the output's alpha is multiplied by r185's
+     * transmitted alpha (1 − (1 − alpha behind) × the mean transmittance,
+     * mixed by transmission). Difference from three.js r185: over a clear
+     * alpha below 1 without a background, what is behind where nothing
+     * opaque is drawn is the clear colour (r185's target: white at alpha
+     * 0.5). */
+    transmission: number;
+    transmissionMap: Texture | null;
+    /** Since API_MINOR 44: the volume's thickness (default 0; times
+     * `thicknessMap`'s green), for transmission's refraction and
+     * attenuation and for translucency's attenuation. */
+    thickness: number;
+    thicknessMap: Texture | null;
+    /** Since API_MINOR 44: the color white light becomes after
+     * `attenuationDistance` through the volume (default white;
+     * Beer–Lambert: the transmittance over a distance d is
+     * attenuationColor^(d / attenuationDistance)). One for each
+     * material, as three.js's. */
+    attenuationColor: Color;
+    /** Since API_MINOR 44: default Infinity (no attenuation). */
+    attenuationDistance: number;
+    /** Since API_MINOR 44: default 0. With transmission, red, green and
+     * blue refract by iors spread (ior − 1) × 0.025 × dispersion apart
+     * (three.js r185's USE_DISPERSION: three samples of what is behind),
+     * fringing what is seen through thick glass. */
+    dispersion: number;
+    /** ENGINE EXTENSION (three.js r185 has none in core; its
+     * SubsurfaceScatteringShader addon's lobe as material settings), since
+     * API_MINOR 44: thin-tissue translucency for leaves, petals, fins and
+     * ears, default 0 (none). Each light (the main light, the light slots
+     * and the clustered lights) also lights the surface from behind:
+     * `translucency × base color × translucencyColor × T ×
+     * (behind × (translucencyAmbient + lobe) + wrap) × light`, where T is
+     * the Beer–Lambert transmittance over `thickness` (`attenuationColor`,
+     * `attenuationDistance`), behind is how much the light reaches the
+     * other side (max(0, −n·l)), the lobe is the addon's
+     * pow(saturate(v · −normalize(l + n × translucencyDistortion)),
+     * translucencyPower) × translucencyScale (strongest looking toward the
+     * light through the surface), and wrap is diffuse wrapped past the
+     * terminator, max(0, saturate((n·l + w) / (1 + w)) − saturate(n·l)) for
+     * w = `translucencyWrap`. The light's shadow dims it by
+     * `translucencyShadow` (1: fully, as other light; 0.75 keeps a quarter
+     * of it through the surface's own shadow). It is direct light (the
+     * light hook's `direct`). */
+    translucency: number;
+    /** Since API_MINOR 44 (engine extension): default white. One for each
+     * material. */
+    translucencyColor: Color;
+    /** Since API_MINOR 44 (engine extension): default 0.1. */
+    translucencyDistortion: number;
+    /** Since API_MINOR 44 (engine extension): default 2. */
+    translucencyPower: number;
+    /** Since API_MINOR 44 (engine extension): default 1. */
+    translucencyScale: number;
+    /** Since API_MINOR 44 (engine extension): default 0. */
+    translucencyAmbient: number;
+    /** Since API_MINOR 44 (engine extension): default 0. */
+    translucencyWrap: number;
+    /** Since API_MINOR 44 (engine extension): default 1. */
+    translucencyShadow: number;
+    /** ENGINE EXTENSION (three.js r185 has none), since API_MINOR 48
+     * (`SUBSURFACE_MINOR`; absent before): subsurface scattering's weight,
+     * 0..1 (default 0: none, the material draws exactly as before). Light
+     * diffuses under the surface through Christensen and Burley's
+     * normalized diffusion profile (skin, wax, marble, jade, milk): each
+     * channel's shape distance is its mean free path (`subsurfaceRadius ×
+     * subsurfaceRadiusScale`, at most 64 world units) over the profile's
+     * shape factor for its scatter albedo (`subsurfaceColor`). Where the
+     * frame runs the screen-space pass (`renderer.subsurface`; Vulkan,
+     * Direct3D 12, Metal and the browser's WebGPU on the High and Ultra
+     * graphics levels by default) the material's diffuse
+     * light (its direct, ambient, hemisphere, probe, light-map and
+     * environment light) is blurred across the surface by the profile in
+     * world units, its specular, sheen, clearcoat and emission sharp;
+     * elsewhere each light's diffuse n·l takes the pre-integrated profile
+     * (Penner's lookup of the same profile by the surface's curvature,
+     * from screen derivatives), so light wraps past the terminator and
+     * reddens there. The weight mixes between Lambert's and the scattered
+     * light. Anything but a number reads as 0. */
+    subsurface: number;
+    /** Since API_MINOR 48 (engine extension): the profile's scatter albedo
+     * (default white), its shape per channel, and the transmitted light's
+     * tint. One for each material. */
+    subsurfaceColor: Color;
+    /** Since API_MINOR 48 (engine extension): each channel's mean free
+     * path in radius units, as a Vector3 (x red, y green, z blue) or a
+     * Color (its linear r, g, b); default (1, 0.37, 0.3) (a skin-like
+     * falloff). Negative and non-finite values read as 0. One for each
+     * material. */
+    subsurfaceRadius: Vector3 | Color;
+    /** Since API_MINOR 48 (engine extension): world units per radius unit,
+     * default 0.01 (centimetres in a scene of metres); 0..64. */
+    subsurfaceRadiusScale: number;
+    /** Since API_MINOR 48 (engine extension): the share of the base colour
+     * applied after the scattering, 0..1 (default 0.5: half before, half
+     * after, as a square root each side). 1 keeps the colour map's detail
+     * sharp under the scattered light; 0 blurs it with the light. Only the
+     * screen-space pass tells them apart. */
+    subsurfacePostScatter: number;
+    /** Since API_MINOR 48 (engine extension): the light passing through
+     * thin parts toward the camera (ears, nostrils, fingers, leaves of
+     * wax), 0..1 (default 0: none): each light adds the profile's slab
+     * transmittance `(e^(−t/d) + 3e^(−t/3d)) / 4` per channel through the
+     * thickness t toward it, times the scatter albedo, the diffuse colour
+     * and `saturate(0.3 − n·l)`, after Jimenez et al.'s skin translucency.
+     * The thickness comes from the light's shadow map (how far toward the
+     * light points stay in its shadow) where the surface receives that
+     * light's shadows; elsewhere, and for clustered lights, it is the
+     * material's `thickness` (times `thicknessMap`'s green). */
+    subsurfaceTransmission: number;
+    /** Since API_MINOR 48 (engine extension): "auto" (the default: the
+     * screen-space pass where the graphics level and backend run it, else
+     * pre-integrated), "screen" (the pass wherever the backend runs it,
+     * whatever the level; pre-integrated where it does not) or
+     * "preintegrated" (never the pass). Anything else is a TypeError. */
+    subsurfaceMethod: SubsurfaceMethod;
+    /** ENGINE EXTENSION, since API_MINOR 51 (`TISSUE_FALLBACK_MINOR`;
+     * absent before): how thin tissue (a `translucency` or `subsurface`
+     * above 0) draws. "auto" (the default): at the phone graphics levels
+     * (`frame().levelIndex` 3, cellular, and below: the Low and Balanced
+     * tiers, every phone) through the engine's cheap fallback, elsewhere
+     * through the physical program; "always": the fallback at every level;
+     * "never": the physical program at every level, as before 51. Anything
+     * else is a TypeError.
+     *
+     * The fallback is the built-in standard shading (its clearcoat too)
+     * with the physical surface's fields, so the material's hooks run as
+     * they are (a surface hook's `thickness` and `transmission` are read;
+     * the other physical fields and the physical maps are not drawn), and
+     * each light (the main light, the light slots and the clustered
+     * lights) adds through the surface, times the base colour, its shadow
+     * by `translucencyShadow`: the translucency as the physical program
+     * draws it; the transmission as diffuse light through it
+     * (`transmission × T × max(0, −n·l)`, T the Beer–Lambert transmittance
+     * over `thickness`; the scene behind is not read and the material is
+     * not transmissive, so the frame draws no transmission pass for it);
+     * and the subsurface profile's light wrapped half way past the
+     * terminator, tinted by `subsurfaceColor` (times `subsurface`), and
+     * its slab transmittance through the thickness (times
+     * `subsurfaceTransmission`), without the screen-space pass. A material
+     * with neither (glass) draws through the physical program whatever
+     * this says. */
+    tissueFallback: TissueFallback;
+    /** Since API_MINOR 44: the sheen layer's strength (default 0: none),
+     * three.js r185's (Estevez and Kulla's Charlie sheen: D_Charlie and
+     * V_Neubelt for each light, IBLSheenBRDF of the environment's
+     * irradiance, and the layer's albedo taken from the light beneath),
+     * its colour `sheenColor × sheen` (times `sheenColorMap`'s rgb). */
+    sheen: number;
+    /** Since API_MINOR 44: default black. One for each material. */
+    sheenColor: Color;
+    sheenColorMap: Texture | null;
+    /** Since API_MINOR 44: default 1 (clamped to 1e-4 to 1, then times
+     * `sheenRoughnessMap`'s alpha). */
+    sheenRoughness: number;
+    sheenRoughnessMap: Texture | null;
+    /** Since API_MINOR 44: the dielectric specular's strength (default 1;
+     * times `specularIntensityMap`'s alpha): the specular colour
+     * min(((ior − 1) / (ior + 1))² × specularColor, 1) × specularIntensity
+     * and its grazing reflectance (F90) mix(specularIntensity, 1,
+     * metalness), as r185's lights_physical_fragment makes them. */
+    specularIntensity: number;
+    specularIntensityMap: Texture | null;
+    /** Since API_MINOR 44: default white (times `specularColorMap`'s rgb).
+     * One for each material. */
+    specularColor: Color;
+    specularColorMap: Texture | null;
+    /** Since API_MINOR 44: anisotropic GGX (default 0: isotropic), its
+     * direction `anisotropyRotation` radians from the tangent (default 0),
+     * turned and scaled by `anisotropyMap` (red and green a direction,
+     * blue the strength), as r185 draws it (V_GGX_SmithCorrelated_Anisotropic,
+     * D_GGX_Anisotropic, and image-based light along its bent normal). */
+    anisotropy: number;
+    anisotropyRotation: number;
+    anisotropyMap: Texture | null;
+    /** Since API_MINOR 44: the clearcoat times the map's red. */
+    clearcoatMap: Texture | null;
+    /** Since API_MINOR 44: the clearcoat's roughness times the map's green. */
+    clearcoatRoughnessMap: Texture | null;
+    /** Since API_MINOR 44: the clear coat's own tangent-space normal map,
+     * x and y scaled by `clearcoatNormalScale` (default (1, 1); one for each
+     * material). */
+    clearcoatNormalMap: Texture | null;
+    clearcoatNormalScale: Vector2;
+    /** Since API_MINOR 44: three.js's alias of `ior` as a specular
+     * strength, clamp(2.5 (ior − 1) / (ior + 1), 0, 1); setting it sets
+     * `ior`. */
+    reflectivity: number;
   }
   export interface MeshLambertMaterialParameters extends MaterialParameters {
     emissive?: ColorInput;
@@ -5936,8 +9293,75 @@ declare module "starhermit:scene" {
     /** Leaves the object and its descendants out of `renderer.ao` (default
      * false; since API_MINOR 4): they cast no ambient occlusion, and where
      * they are drawn the occlusion of what lies behind them applies (sky
-     * domes, light cones, nets). Sprites and points never take part. */
+     * domes, light cones, nets). Sprites and points never take part.
+     * Since API_MINOR 45 (`VELOCITY_PASS_MINOR`) neither do blended
+     * (transparent) objects nor ones whose material writes no depth: the
+     * occlusion prepass that `renderer.ao`, `ssr` and `ssgi` read draws a
+     * mesh's whole triangles (a game fragment's `discard` aside), so before
+     * 45 a transparent quad darkened, and reflected, its whole square
+     * there (set `noAO` on it to leave it out). */
     noAO: boolean;
+    /** **Engine extension** (host API 1.42, `engine.minor=42`; UE's
+     * Mobility, ThreeRT's `Object3D.movable`; three.js has none): whether
+     * the object, and what is under it, moves. `null` (the default) leaves
+     * the renderer to its own heuristics, as before 1.42. `false` marks it
+     * static: the renderer keeps it in shadow maps' cached layers from its
+     * first frame (`shadow.cascades.cached` takes it at once instead of
+     * after 30 still frames; a directional or spot light's map drawn every
+     * frame keeps its static casters while its view holds, once they draw
+     * at least 8 million indices, below which drawing them is cheaper than
+     * the copy), custom materials'
+     * vertex code included, which a static object promises gives the same
+     * output every frame. `true` marks it movable: never cached, so a mover
+     * that pauses does not make the cache draw again when it stops and
+     * starts. A movable object makes everything under it movable; a static
+     * one under an unset parent is static. Pixels are the same either way:
+     * a static object that moves (placing a new object is not a move) is
+     * promoted to movable at its first move, with what is under it, the
+     * cached shadows drawn again once, and a console line names it (by
+     * its `name` when `movable` was set, else its `id`; one line a frame,
+     * counting any others promoted with it). Edits (geometry,
+     * material) and removal redraw the cache once. Anything other than
+     * `true`, `false`, `null` or `undefined` throws a TypeError. `copy` and
+     * `clone` take it. Older games' objects have no such property.
+     *
+     * Since API_MINOR 49 (`STATIC_SYNC_MINOR`) a still object is taken at
+     * its word: the scene's sync reads its position, rotation, scale and
+     * own matrix (`matrixAutoUpdate = false`) once it is added to a parent
+     * and then only once the game says it moved, by setting
+     * `matrixWorldNeedsUpdate = true` or calling `updateMatrix()`,
+     * `updateMatrixWorld()` or `updateWorldMatrix()` on it or on an object
+     * above it, or by setting `movable` again; a move without a word is not
+     * drawn (nor promoted). Its visibility, shadows, layers, render order,
+     * geometry and material are read every frame as before, and a movable
+     * object under it moves as ever. A large still scene's sync then reads
+     * a few fields an object instead of all of them. */
+    movable: boolean | null;
+    /** Since API_MINOR 47 (`MOTION_VECTORS_MINOR`; an engine extension,
+     * Unity's `Renderer.motionVectorGenerationMode`; absent before): what
+     * its motion vectors (and so motion blur, temporal anti-aliasing,
+     * upscalers and `renderer.sceneVelocity`) take of its motion.
+     * "object": its own motion and the camera's (what every object does by
+     * default). "camera": the camera's motion alone (Unity's `Camera`
+     * mode): it is drawn as if it had not moved since the last frame, its
+     * skin's bones and an `InstancedSkinnedMesh`'s baked animation
+     * included, so a running unit stays crisp under motion blur while the
+     * camera's pans still blur it with the rest. null (the default): its
+     * parent's, so setting it on a glTF scene's root (or a unit's `Group`)
+     * sets it for every mesh under it that sets none of its own; the
+     * scene's objects are "object". Anything else is a TypeError. `copy`
+     * and `clone` take it. */
+    motionVectors: "object" | "camera" | null;
+    /** Since API_MINOR 47 (`MOTION_SCALE_MINOR`; an engine extension;
+     * absent before): the share of its own motion its motion vectors take,
+     * 0..1 (its placement and skin the frame before taken that share of the
+     * way back from where they are now: 0.33 blurs a third as long), or
+     * null (the default) for its parent's, as `motionVectors` inherits;
+     * the scene's objects take 1. "camera" stands for 0 whatever this is.
+     * An `InstancedMesh` instance's own share (`setMotionScaleAt`)
+     * multiplies it. Outside 0..1 is a RangeError, a non-number a
+     * TypeError. `copy` and `clone` take it. */
+    motionScale: number | null;
     readonly parent: Object3D | null;
     readonly children: readonly Object3D[];
     /** The game's own data (never read by the runtime). */
@@ -5999,6 +9423,14 @@ declare module "starhermit:scene" {
     copy(source: Object3D, recursive?: boolean): this;
     readonly up: Vector3;
     matrixAutoUpdate: boolean;
+    /** Since API_MINOR 49 (`STATIC_SYNC_MINOR`; older games' objects have
+     * no such property): three.js's flag, which tells the engine a still
+     * object (`movable = false`) moved. `updateMatrix()`,
+     * `updateMatrixWorld()`, `updateWorldMatrix()`, `add` (on the object
+     * added) and setting `movable` set it; the scene's sync reads the
+     * object's transform, and what is under it, and sets it false again
+     * (as three.js's `updateMatrixWorld` does). See `movable`. */
+    matrixWorldNeedsUpdate: boolean;
     getObjectById(id: number): Object3D | undefined;
     getObjectByProperty(name: string, value: unknown): Object3D | undefined;
     getObjectsByProperty(name: string, value: unknown, result?: Object3D[]): Object3D[];
@@ -6092,8 +9524,17 @@ declare module "starhermit:scene" {
      * infers, types it as an array; three.js's own typings say `Material |
      * Material[]`.) */
     material: TMaterial;
-    /** Vertex `index`'s model-space position (since API_MINOR 18). */
+    /** Vertex `index`'s model-space position (since API_MINOR 18), morphed by the influences since host API 1.40. */
     getVertexPosition(index: number, target: Vector3): Vector3;
+    /** Morph targets (since host API 1.40, three.js r185's): each target's influence (0 to start), made by
+     * `updateMorphTargets` (the constructor calls it) when the geometry has `morphAttributes`; undefined otherwise.
+     * Animate them with `.morphTargetInfluences[name]` tracks or glTF `weights` channels. */
+    morphTargetInfluences?: number[];
+    /** Each target's index by its attribute's `name` (or its index as a string; glTF's `extras.targetNames`). */
+    morphTargetDictionary?: Record<string, number>;
+    /** Makes `morphTargetInfluences` and `morphTargetDictionary` for the geometry's morph attributes (call it after
+     * giving a mesh a geometry with targets). Since host API 1.40. */
+    updateMorphTargets(): void;
   }
   // -- Skinning and keyframe animation (since API_MINOR 25; three.js r185's) --
   export const AttachedBindMode: "attached";
@@ -6254,6 +9695,340 @@ declare module "starhermit:scene" {
     static flattenJSON(jsonKeys: any[], times: number[], values: any[], valuePropertyName: string): void;
     static subclip(sourceClip: AnimationClip, name: string, startFrame: number, endFrame: number, fps?: number): AnimationClip;
     static makeClipAdditive(targetClip: AnimationClip, referenceFrame?: number, referenceClip?: AnimationClip, fps?: number): AnimationClip;
+    /** The engine's extension (since host API 1.40): `compressClip`. */
+    static compressClip(clip: AnimationClip, options?: CompressClipOptions): AnimationClip;
+  }
+  // -- Host API 1.40's animation extensions (the engine's; three.js has none of these) --
+  export interface CompressClipOptions {
+    /** Keys a second the tracks are resampled at (30). */
+    fps?: number;
+    /** A quaternion track whose keys all lie this close to its first keeps one key (1e-4). */
+    rotationTolerance?: number;
+    /** A vector or number track whose keys all lie this close to its first keeps one key (1e-4). */
+    translationTolerance?: number;
+  }
+  /** The engine's extension (since host API 1.40), after the Animation Compression Library: the clip resampled at
+   * `fps`, quaternion tracks kept in 48 bits a key (their three smallest components), vector and number tracks in
+   * 16 bits a component over each track's own range, a track that does not move as one key. A third of the memory
+   * or less; the mixer and AnimationGraph play it as any clip (errors about 1e-4 of a quaternion component and
+   * 1/131,070 of a track's range). String, boolean and color tracks are kept as they are. */
+  export function compressClip(clip: AnimationClip, options?: CompressClipOptions): AnimationClip;
+  /** A compressed clip's quaternion track: three 16-bit numbers a key (`values` a Uint16Array). Since host API 1.40. */
+  export class CompressedQuaternionKeyframeTrack extends QuaternionKeyframeTrack {
+    constructor(name: string, times: ArrayLike<number>, packed: Uint16Array);
+  }
+  /** A compressed clip's vector or number track: a 16-bit number a component (`values` a Uint16Array) over
+   * `minimum` to `minimum + extent`. Since host API 1.40. */
+  export class CompressedVectorKeyframeTrack extends VectorKeyframeTrack {
+    constructor(name: string, times: ArrayLike<number>, packed: Uint16Array, minimum: Float32Array, extent: Float32Array);
+    readonly minimum: Float32Array;
+    readonly extent: Float32Array;
+  }
+  /** Update intervals by distance (AnimationMixer's and AnimationGraph's `setUpdateIntervals`): the farthest level
+   * whose `distance` (from the camera) the root lies at or past gives the seconds between updates. */
+  export interface AnimationUpdateInterval {
+    distance: number;
+    interval: number;
+  }
+  /** A condition of a transition (since host API 1.42): a number parameter compared by `op` with `value` (`==` and
+   * `!=` within 1e-6); a boolean one `==` (the default) or `!=` `value` (true by default); a trigger holds while
+   * raised (no `op` or `value`), and the transition taking it lowers it. */
+  export interface AnimationGraphCondition {
+    parameter: string;
+    op?: "<" | ">" | "<=" | ">=" | "==" | "!=";
+    value?: number | boolean;
+  }
+  export interface AnimationGraphState {
+    /** A clip it plays (a name in the definition's `clips`; from host API 1.42 also an AnimationClip, or a name in
+     * the root's `animations` without `clips`); or a blend space by one number parameter (`blend1d`: each clip at a
+     * threshold, the two either side of the value sharing by distance, clamped at the ends) or two (`blend2d`). A
+     * blend's clips share one phase. */
+    clip?: string | AnimationClip;
+    blend1d?: { parameter: string; points: [number, string | AnimationClip][] };
+    /** Host API 1.40: inverse-distance-squared weights; from 1.42 gradient band interpolation (each clip 1 at its own
+     * place and 0 at every other's). */
+    blend2d?: { parameters: [string, string]; points: [number, number, string | AnimationClip][] };
+    /** States of one sync group keep one normalised phase across their fades; a looping state entered from a looping
+     * state of its group (or of none from none) starts at its phase. */
+    sync?: string;
+    /** How fast its cycle runs (1); from host API 1.42 times the number parameter `speedParameter` when given. */
+    speed?: number;
+    speedParameter?: string;
+    /** Since host API 1.42: wraps round (true) or plays once and holds its end. By default it loops unless its clips
+     * are `clips` entries with `loop: false`. */
+    loop?: boolean;
+  }
+  export interface AnimationGraphTransition {
+    /** A state, or "*" for any (but never into the state the layer is in). */
+    from: string;
+    to: string;
+    /** One test: a condition on `parameter` (host API 1.40's form; from 1.42 taken before `conditions`). */
+    parameter?: string;
+    op?: "<" | ">" | "<=" | ">=" | "==" | "!=";
+    value?: number | boolean;
+    /** Since host API 1.42: all must hold. A transition needs a test, conditions, an `exitTime` or some of them. */
+    conditions?: AnimationGraphCondition[];
+    /** Since host API 1.42: the state's normalised time (cycles played) the transition waits for: below 1 on a
+     * looping state, that point of each cycle on (until the cycle ends); 1 or more, once that many cycles have
+     * played. */
+    exitTime?: number;
+    /** Seconds the fade takes (0: a cut). A transition mid-fade fades on from the pose (from 1.42 the weights) as it
+     * stands. */
+    fade?: number;
+  }
+  export interface AnimationGraphLayerDefinition {
+    name?: string;
+    states: Record<string, AnimationGraphState>;
+    /** The state it begins in (from host API 1.42 the first by default). */
+    start?: string;
+    /** Checked in order; the first that holds is taken. */
+    transitions?: AnimationGraphTransition[];
+    /** Bone names whose branches (each with everything under it) the layer reaches; all without. */
+    mask?: string[];
+    /** Over the layers before it by `weight` ("override", the default) or added to them ("additive": its change
+     * from its state's pose at phase 0; from 1.42 its clips made additive by AnimationUtils.makeClipAdditive, from
+     * their first frame). The first layer is the base. */
+    blend?: "override" | "additive";
+    /** From host API 1.42 clamped to 0..1 (1). */
+    weight?: number;
+  }
+  export interface AnimationGraphDefinition {
+    /** Clips by the graph's names; a looping one (the default) wraps, `loop: false` holds its end. From host API 1.42
+     * also an array (by `clip.name`), or left out for the root's `animations`. */
+    clips?: Record<string, AnimationClip | { clip: AnimationClip; loop?: boolean }> | AnimationClip[];
+    /** Each parameter's first value: a number; from host API 1.42 also a boolean, or "trigger". */
+    parameters?: Record<string, number | boolean | "trigger">;
+    /** `notify` events as a layer's dominant clip crosses `time` (seconds into it), each wrap of a long step too. */
+    notifies?: { clip: string | AnimationClip; time: number; name: string }[];
+    /** From host API 1.42 at most 16 (256 states and 1024 transitions each; 16 conditions a transition, 64 blend
+     * points, 1024 notifies). */
+    layers: AnimationGraphLayerDefinition[];
+    /** Seconds a step (0: one step an update). With it, transitions and notifies fall alike at any frame rate
+     * (and alike natively and in browsers). */
+    fixedStep?: number;
+  }
+  /** The engine's extension (since host API 1.40), after Solstice's animation graphs: a state machine of clips over
+   * an object's tree, each layer's states playing a clip or blending clips by parameters, its transitions fading
+   * when their tests hold, sync groups, notifies from the dominant clip, and layers over the base masked by bone
+   * branches, overriding or additive. Events: `notify` ({ name, clip, state, layer }); from host API 1.42 also
+   * `transition` ({ layer, from, to }, the layer by index), after the update that took it.
+   *
+   * Host API 1.40 and 1.41: it samples and blends the clips itself and sets the bound properties as the mixer would;
+   * it uses no AnimationMixer, and the pose between fixed steps is looked ahead to.
+   *
+   * From host API 1.42 (`ANIMATION_GRAPH_MIXER_MINOR`) it drives an AnimationMixer's actions: the one given, or its
+   * own on the root given. It sets only their `weight`, `timeScale` and start times and updates the mixer, which
+   * samples and blends as three.js's does: a state of one clip at speed 1 plays exactly as
+   * `mixer.clipAction(clip).play()`, and other actions of the mixer blend with it. Parameters may be booleans and
+   * triggers, transitions may have several conditions and exit times, and a masked or additive layer plays clips of
+   * the tracks it reaches while the layers below give way there by its weight. Inverse kinematics solvers run
+   * after `update`, over its pose. It reads no clock and no random numbers: the same updates and parameters give the
+   * same pose. */
+  export class AnimationGraph extends EventDispatcher {
+    /** From host API 1.42 also `new AnimationGraph(mixer, definition)`. */
+    constructor(root: Object3D | AnimationMixer, definition: AnimationGraphDefinition);
+    readonly root: Object3D;
+    /** Since host API 1.42: the mixer it drives. */
+    readonly mixer: AnimationMixer;
+    /** Seconds a step (see `AnimationGraphDefinition.fixedStep`); from host API 1.42 the seconds of mixer time
+     * between transition checks, the pose moving on every update. */
+    fixedStep: number;
+    /** Solstice's `.anim` text as a definition, its clips by source name from `clips`: `clip NAME SOURCE
+     * [loop|once]`, `notify CLIP TIME NAME`, `param NAME VALUE`, `state NAME clip CLIP`, `state NAME blend1d PARAM
+     * AT CLIP ...`, `state NAME blend2d X Y AT_X AT_Y CLIP ...`, `start STATE`, `transition FROM|* TO PARAM OP VALUE
+     * fade SECONDS`; the engine's `layer NAME [override|additive] [weight W] [mask BONE ...]` (the lines after it
+     * are that layer's), `sync STATE GROUP`, `speed STATE N` and `step SECONDS`. `source` and `roles` lines are
+     * skipped; `#` starts a comment. A mistake throws a SyntaxError naming its line. */
+    static parse(text: string, clips: AnimationClip[] | Record<string, AnimationClip>): AnimationGraphDefinition;
+    /** Since host API 1.42: the layers' names (a layer without one is named by its index). */
+    readonly layers: string[];
+    /** A parameter's value (a boolean or trigger's as a boolean, since 1.42); 0 for one the graph lacks. Typed as a
+     * number by default so 1.40 code keeps compiling; read a boolean or trigger with `getParameter<boolean>(name)`. */
+    getParameter<T extends number | boolean = number>(name: string): T;
+    /** False for a parameter the graph lacks or a value of the wrong kind (a number parameter takes a finite number,
+     * a boolean or trigger one a boolean). */
+    setParameter(name: string, value: number | boolean): boolean;
+    /** Since host API 1.42: raises or lowers a trigger (throws for a name that is not one). */
+    trigger(name: string): this;
+    resetTrigger(name: string): this;
+    /** The base layer's state. */
+    readonly state: string;
+    stateOf(layer?: number | string): string;
+    /** How far through its cycle a layer's state is, 0 to 1. */
+    phaseOf(layer?: number | string): number;
+    /** Since host API 1.42. */
+    isTransitioning(layer?: number | string): boolean;
+    /** Since host API 1.42: a state's weight in its layer now, 0 to 1. */
+    weightOf(state: string, layer?: number | string): number;
+    /** Since host API 1.42. */
+    getLayerWeight(layer: number | string): number;
+    /** From host API 1.42 clamped to 0..1. */
+    setLayerWeight(layer: number | string, weight: number): this;
+    /** Fades a layer to a state now, whatever its transitions say (false for a state it lacks). */
+    goTo(state: string, fade?: number, layer?: number | string): boolean;
+    /** Moves the clock on by `delta` seconds (transitions checked every `fixedStep` when set) and sets the pose
+     * (from host API 1.42 by `mixer.update(delta)`); gives the notifies fired, in order. */
+    update(delta: number): string[];
+    /** Sets the pose as it stands now. */
+    evaluate(): this;
+    /** The pose set at most every `interval` seconds of the root's distance level from the camera (the
+     * renderer's, or `camera`); the clock and notifies keep every step. Null: every update. From host API 1.42 the
+     * mixer's own (`AnimationMixer.setUpdateIntervals`). */
+    setUpdateIntervals(levels: AnimationUpdateInterval[] | null, camera?: Object3D): this;
+    /** The bound properties back at the values they had when the graph was made. From host API 1.42 its actions
+     * stop, and the next update starts each layer's state again. */
+    stop(): this;
+    /** Since host API 1.42: each layer back at its start state, the parameters at their first values, its actions
+     * stopped. */
+    reset(): this;
+  }
+  /** A role file's text (Solstice's: each line a role and its bones, chains from the body out) as a map. Since host
+   * API 1.40. */
+  export function parseRoles(text: string): Record<string, string[]>;
+  export interface RetargetOptions {
+    preserveBoneMatrix?: boolean;
+    /** Leave the hip where it is. */
+    preserveHipPosition?: boolean;
+    useTargetMatrix?: boolean;
+    /** The hip's (pelvis's) name without role files ("hip"). */
+    hip?: string;
+    hipInfluence?: Vector3;
+    /** How far the hip travels for the source's (the leg-length ratio with role files, else 1). */
+    scale?: number;
+    /** Target bone name to source bone name. */
+    names?: Record<string, string>;
+    getBoneName?: (bone: Bone) => string;
+    hipPosition?: Vector3;
+    /** The engine's: both rigs' role files (text or `parseRoles`'s maps). With them bones pair by role and place
+     * along their chains, arm and leg chains are lined up at rest first (the hand by its palm, the fingers with
+     * it), rotations are carried across in each bone's rest frame, and the pelvis travels by the ratio of leg
+     * lengths. Without, bones pair by name. */
+    roles?: { source: string | Record<string, string[]>; target: string | Record<string, string[]> };
+    /** retargetClip's: the hip's first position taken off every frame's. */
+    useFirstFramePosition?: boolean;
+    /** retargetClip's keys a second (30). */
+    fps?: number;
+    /** retargetClip's start and end seconds. */
+    trim?: [number, number];
+  }
+  /** three.js r185's SkeletonUtils addon (since host API 1.40), carried across as Solstice's role files do (the
+   * `roles` option) or by bone names. */
+  export const SkeletonUtils: {
+    /** Poses `target`'s skeleton as `source`'s stands now. */
+    retarget(target: SkinnedMesh | Object3D, source: SkinnedMesh | Object3D | Skeleton, options?: RetargetOptions): void;
+    /** `clip` played on `source` carried onto `target`'s skeleton as a new clip sampled at `fps`: each paired
+     * bone's `.bones[NAME].quaternion` and the hip's `.position`. */
+    retargetClip(target: SkinnedMesh | Object3D, source: SkinnedMesh | Object3D, clip: AnimationClip, options?: RetargetOptions): AnimationClip;
+    /** A copy of the tree whose skinned meshes are bound to the copy's own bones. */
+    clone<T extends Object3D>(source: T): T;
+  };
+  /** A bone of a CCDIKSolver chain (three.js's `CCDIKSolver~BoneLink`). Since host API 1.42. */
+  export interface CCDIKLink {
+    /** Its index in the skeleton's `bones`. */
+    index: number;
+    /** The one axis (bone-local, unit) it turns about: a hinge such as a knee. */
+    limitation?: Vector3;
+    /** The least Euler angles (x, y, z, radians) it turns to. */
+    rotationMin?: Vector3;
+    /** The most Euler angles it turns to. */
+    rotationMax?: Vector3;
+    /** False: this link and those after it are left as they are (true). */
+    enabled?: boolean;
+  }
+  /** An IK chain (three.js's `CCDIKSolver~IK`). Since host API 1.42. */
+  export interface CCDIK {
+    /** The index of the bone the effector reaches for. */
+    target: number;
+    /** The index of the bone that reaches (the chain's tip). */
+    effector: number;
+    /** The chain from the effector's parent up, at most 64. */
+    links: CCDIKLink[];
+    /** Passes over the chain an update (1; at most 256 are made). */
+    iteration?: number;
+    /** The least and most a link turns in one step, radians. */
+    minAngle?: number;
+    maxAngle?: number;
+    /** How much of the solved pose the chain takes (0..1), over `update`'s. */
+    blendFactor?: number;
+  }
+  /** three.js r185's CCDIKSolver addon (examples/jsm/animation/CCDIKSolver.js; since host API 1.42): turns each
+   * chain's links (cyclic coordinate descent) so its effector bone reaches its target bone, as three.js does. Call
+   * `update()` after the mixer's `update(delta)`, so it layers over the clips. As three.js's, each update turns the
+   * links on from where they are: with no clip setting them, the turns carry over to the next update. At most 256
+   * chains, 64 links a chain and 256 iterations a chain an update; a bad bone index throws a RangeError. (Its
+   * `createHelper` and `CCDIKHelper` are not offered.) */
+  export class CCDIKSolver {
+    constructor(mesh: SkinnedMesh, iks?: CCDIK[]);
+    mesh: SkinnedMesh;
+    iks: CCDIK[];
+    /** Solves every chain; `globalBlendFactor` (1) for those with no `blendFactor`. */
+    update(globalBlendFactor?: number): this;
+    /** Solves one chain; `overrideBlend` (1) when it has no `blendFactor`. */
+    updateOne(ik: CCDIK, overrideBlend?: number): this;
+  }
+  /** Where a solver reaches or looks: an object (its world position, and its world rotation for
+   * `rotationWeight`) or a world position. Since host API 1.42. */
+  export type IKTarget = Object3D | Vector3;
+  export interface TwoBoneIKOptions {
+    /** The upper bone (a thigh, an upper arm). */
+    root: Object3D;
+    /** The middle joint (a knee, an elbow), under `root`. */
+    mid: Object3D;
+    /** The end (an ankle, a wrist), under `mid`: it reaches `target`. */
+    end: Object3D;
+    target: IKTarget;
+    /** Where the middle joint bends toward (none: the limb keeps its bend's side). */
+    pole?: IKTarget | null;
+    /** 0..1 (1): how much of the solved pose the bones take, slerped from the animated one. */
+    weight?: number;
+    /** 0..1 (0): how much `end` takes `target`'s world rotation (an Object3D target). */
+    rotationWeight?: number;
+  }
+  /** The engine's analytic two-bone IK (since host API 1.42): a foot on uneven ground, a hand reaching. Turns `root`
+   * and `mid` so `end` reaches the target exactly (or as far toward it as the limb is long), the limb's bend toward
+   * `pole`. Call `update()` each frame after the mixer's: it starts from the pose the animation set, and when nothing
+   * changed its bones since its last update (a mixer updating less often, or not animating them) from the pose
+   * before that update, so its turns never pile up. Deterministic, at a fixed small cost. */
+  export class TwoBoneIKSolver {
+    constructor(options: TwoBoneIKOptions);
+    readonly isTwoBoneIKSolver: true;
+    readonly root: Object3D;
+    readonly mid: Object3D;
+    readonly end: Object3D;
+    target: IKTarget;
+    pole: IKTarget | null;
+    /** 0..1: blends the solver in and out. */
+    weight: number;
+    rotationWeight: number;
+    update(): this;
+    /** The bones back as the animation left them (when nothing else turned them since the last update). */
+    reset(): this;
+  }
+  export interface LookAtIKOptions {
+    bone: Object3D;
+    target: IKTarget;
+    /** The bone's local direction that looks ((0, 0, 1)). */
+    forward?: Vector3;
+    /** The most it turns from where the animation pointed it, radians (π: no limit). */
+    maxAngle?: number;
+    /** 0..1 (1): how much of the turn it takes. */
+    weight?: number;
+  }
+  /** The engine's look-at constraint (since host API 1.42): turns a head, a neck or an eye so its `forward` points
+   * at the target, by the shortest turn, at most `maxAngle` from the animated direction, by `weight`. For a head and
+   * eyes make one for the neck (a part weight), the head and each eye, and update them in that order after the
+   * mixer. Like TwoBoneIKSolver it starts from the animated pose each update, so its turns never pile up. */
+  export class LookAtIKSolver {
+    constructor(options: LookAtIKOptions);
+    readonly isLookAtIKSolver: true;
+    readonly bone: Object3D;
+    readonly forward: Vector3;
+    target: IKTarget;
+    maxAngle: number;
+    weight: number;
+    update(): this;
+    /** The bone back as the animation left it (when nothing else turned it since the last update). */
+    reset(): this;
   }
   /** A track's path ("node.property[index]", "node.material.opacity",
    * ".bones[name].quaternion") resolved under a root (since API_MINOR 25). */
@@ -6348,6 +10123,10 @@ declare module "starhermit:scene" {
     uncacheClip(clip: AnimationClip): void;
     uncacheRoot(root: Object3D): void;
     uncacheAction(clip: AnimationClip | string, root?: Object3D): void;
+    /** The engine's extension (since host API 1.40): update intervals by distance. Its root's distance from the
+     * camera (the renderer's, or `camera`) picks the farthest level at or within it, and `update` gathers time
+     * until that level's `interval` has passed, then updates by all of it at once. Null: every update again. */
+    setUpdateIntervals(levels: AnimationUpdateInterval[] | null, camera?: Object3D): this;
   }
   /** One geometry and material drawn `count` times with per-instance
    * transforms and colors. A game's instanced meshes hold at most 262,144
@@ -6357,7 +10136,11 @@ declare module "starhermit:scene" {
    * capacity did, and the bound was 65,536 for everything). */
   export class InstancedMesh extends Mesh<Material> {
     constructor(geometry: BufferGeometry, material: Material, count: number);
-    /** Instances drawn, at most the constructor's count. */
+    /** Instances drawn, at most the constructor's count. From host API 1.49
+     * (`INSTANCE_COUNT_SENDS_MINOR`) an attribute sent whole (`needsUpdate`
+     * without update ranges) sends these instances alone, and those `count`
+     * grows over are sent as it grows: an instance beyond `count` shows as
+     * its attribute holds it then. */
     count: number;
     /** 16 floats an instance (column-major matrices), as three.js: write
      * the array and set `needsUpdate` (optionally with an update range) to
@@ -6396,6 +10179,20 @@ declare module "starhermit:scene" {
     /** Multiplies the material color (default white). */
     setColorAt(index: number, color: Color): void;
     getColorAt(index: number, target: Color): void;
+    /** Since API_MINOR 47 (`MOTION_SCALE_MINOR`; an engine extension;
+     * absent before): an instance's own share of its motion in the motion
+     * vectors, 0..1 (default 1), times the mesh's (`motionScale`, 0 for
+     * `motionVectors = "camera"`): 0 moves it with the camera alone (a
+     * baked skin's animation too), between 0 and 1 takes its placement the
+     * frame before that share of the way back (a baked skin's animation as
+     * it is). So the units sharing a batch stay crisp while wrecks and
+     * debris in it blur. Sent with the frame; an index outside the
+     * capacity is a RangeError. An InstancedMesh with levels of detail
+     * (`setLevels`) draws its levels with the mesh's share alone. Returns
+     * this. */
+    setMotionScaleAt(index: number, scale: number): this;
+    /** The instance's own share (`setMotionScaleAt`; 1 by default). */
+    getMotionScaleAt(index: number): number;
     /** Custom vec4 `slot` (0 to 3, default 0) of an instance (since
      * API_MINOR 7). */
     setCustomAt(index: number, value: Vector4, slot?: number): void;
@@ -6436,6 +10233,480 @@ declare module "starhermit:scene" {
     readonly distance: number;
     readonly hysteresis?: number;
   }
+  // -- Instanced skinning (since API_MINOR 43) --
+  // ENGINE EXTENSION: three.js r185 has no instanced skinning in core (its
+  // SkinnedMesh is one skeleton each; crowds take a mesh and a skeleton
+  // update apiece). The engine bakes clips once into a bone matrix texture
+  // and skins each instance of an InstancedSkinnedMesh from it in the
+  // vertex stage of every pass (colour, shadows of every light kind and
+  // cascade, the depth and normal prepasses, motion vectors), so a crowd
+  // of one geometry is one mesh, one draw a pass and no skeleton updates.
+  // Before API_MINOR 43 none of this is exported.
+  //
+  //   const baked = bakeSkinnedAnimations(robot, gltf.animations, { fps: 30 });
+  //   const crowd = new InstancedSkinnedMesh(robot.geometry, robot.material, 200, baked);
+  //   for (let i = 0; i < 200; i++) {
+  //     crowd.setMatrixAt(i, placement[i]);
+  //     crowd.setAnimationAt(i, "walk", t + i * 0.1, "shoot", t, fade[i]);
+  //   }
+  //   crowd.instanceMatrix.needsUpdate = true;
+  //
+  // The texture (`BakedSkinnedAnimations.texture`): RGBA8, 3,072 texels wide
+  // (`starhermit_sys::MESH_SKIN_BAKED_WIDTH`), each texel the little-endian
+  // bytes of an f32 (exact on every backend; float textures are half floats
+  // on WebGPU devices without float32-filterable). Row 0 is a header: the
+  // bone count and the frame count (u32), the fps (f32) and 0x4b425348.
+  // Frame f's bone b is cell f × bones + b, 256 cells a row from row 1, each
+  // twelve texels: the first three rows of bindMatrixInverse × bone world ×
+  // boneInverse × bindMatrix (the SkinnedMesh vertex stage's matrix), the
+  // mesh's own space. Limits: bones × frames ≤ 1,048,320 (4,095 rows; 12 KiB
+  // a row, 48 MiB at most, counted against the image budget like any
+  // texture: 30 bones at 30 fps is 1,165 s of clips), at most 1,024 clips,
+  // fps 1 to 240. A clip of duration d has ceil(d × fps) + 1 frames, evenly
+  // spaced over 0..d, both ends included (1 frame for d 0).
+  /** One baked clip: its frames from `start` among all the frames. */
+  export interface BakedSkinnedClip {
+    readonly name: string;
+    readonly clip: AnimationClip;
+    /** Seconds (the clip's, 0 for none). */
+    readonly duration: number;
+    readonly start: number;
+    readonly frames: number;
+  }
+  /** ENGINE EXTENSION (since API_MINOR 43): `bakeSkinnedAnimations`'s
+   * result. */
+  export class BakedSkinnedAnimations {
+    readonly isBakedSkinnedAnimations: true;
+    /** The bone matrices (the layout above): an InstancedSkinnedMesh binds
+     * it; a custom material may read it too (`textureLoad`). */
+    readonly texture: DataTexture;
+    readonly clips: readonly BakedSkinnedClip[];
+    readonly bones: number;
+    /** All the clips' frames together. */
+    readonly frames: number;
+    readonly fps: number;
+    /** The sphere every baked pose's vertices lie in, in the mesh's own
+     * space (each joint's matrices applied to the geometry's sphere):
+     * InstancedSkinnedMesh culls by it. */
+    readonly boundingSphere: Sphere;
+    /** A clip's index by index, name or the AnimationClip baked; -1 for
+     * none. */
+    clipIndex(clip: number | string | AnimationClip): number;
+    /** Where `time` (seconds) of a clip lies among all the frames: its
+     * `start` plus the frames into it (a fraction between two). Times wrap
+     * as a LoopRepeat action's, the duration exactly being the last frame.
+     * A RangeError for a clip not baked. */
+    frameAt(clip: number | string | AnimationClip, time: number): number;
+    /** Since API_MINOR 44 (INSTANCED_BONE_OVERRIDES_MINOR): the baked
+     * skeleton's bone names by index (what `setBoneOverrideJoints` takes);
+     * empty for animations baked by an older game. */
+    readonly boneNames: readonly string[];
+    /** Since API_MINOR 45 (BAKED_MATRIX_TABLES_MINOR): the bone matrix
+     * table, a copy: frames × bones matrices of 12 numbers (the layout
+     * above without the header and the rows: frame after frame, clip
+     * after clip, bone after bone), what `fromMatrices` takes. A TypeError
+     * once the texture is disposed or its data released. */
+    matrixTable(): Float32Array;
+    /** Since API_MINOR 45 (BAKED_MATRIX_TABLES_MINOR): baked animations
+     * from a bone matrix table the game holds (`matrixTable()`'s layout,
+     * say a bake kept from an earlier run, or matrices worked out by the
+     * game), without sampling clips on a SkinnedMesh. `clips` gives each
+     * clip's frames in order (and its name, its duration, default the
+     * AnimationClip's or (frames − 1) / fps, and the AnimationClip, made
+     * empty when left out); `fps` (default 30) is kept in the header.
+     * `boundingSphere` is the sphere every pose lies in (copied); without
+     * it one is made from `geometry` (or the mesh's) moved by every
+     * matrix, as the bake makes it, else it is empty (no culling).
+     * `mesh`, the SkinnedMesh the table was baked from (its skeleton of
+     * `bones` bones), keeps the skeleton for bone overrides and
+     * `boneNames`; without it `setBoneOverrideJoints` is a TypeError. The
+     * numbers are not checked one by one (a NaN draws nothing). A
+     * TypeError for a table that is not a Float32Array; a RangeError for
+     * `bones` outside 1–65,536, a clip's frames that are not a whole
+     * number of at least 1, a table of another length than frames ×
+     * bones × 12 or past bakeSkinnedAnimations' limits. */
+    static fromMatrices(
+      matrices: Float32Array,
+      options: {
+        bones: number;
+        clips: readonly {
+          name?: string;
+          frames: number;
+          duration?: number;
+          clip?: AnimationClip;
+        }[];
+        fps?: number;
+        boundingSphere?: Sphere;
+        geometry?: BufferGeometry;
+        mesh?: SkinnedMesh;
+      },
+    ): BakedSkinnedAnimations;
+    dispose(): void;
+  }
+  /** ENGINE EXTENSION (since API_MINOR 43, INSTANCED_SKINNING_MINOR):
+   * samples each clip on `mesh` (a SkinnedMesh bound to its skeleton) with
+   * an AnimationMixer on `root` (default the mesh's topmost ancestor below
+   * a Scene, else the mesh) at `fps` (default 30) and keeps each frame's
+   * bone matrices in a texture. Each frame's matrices are what the
+   * SkinnedMesh's vertex stage would use posed by a mixer at that time
+   * (LoopOnce, clamped at the end). The pose of everything under `root` is
+   * put back. It runs in script once (each frame a mixer update and a
+   * skeleton walk: bake at load). Errors: a RangeError past the limits
+   * above, a TypeError for a mesh without a skeleton or a clip that is
+   * not an AnimationClip. */
+  export function bakeSkinnedAnimations(
+    mesh: SkinnedMesh,
+    clips: readonly AnimationClip[],
+    options?: { fps?: number; root?: Object3D },
+  ): BakedSkinnedAnimations;
+  /** ENGINE EXTENSION (since API_MINOR 43, SKIN_ATTRIBUTES_MINOR and
+   * INSTANCED_SKINNING_MINOR): an InstancedMesh with a skin. Its
+   * geometry's `skinIndex` and `skinWeight` reach custom materials' vertex
+   * hooks as `Vertex.skin_index` and `Vertex.skin_weight`. With
+   * `bakedAnimations` each instance is skinned where `setAnimationAt` put
+   * it, in every pass, built-in materials and hooks alike (a hook's
+   * `Vertex.position` and `normal` arrive skinned, as on a SkinnedMesh);
+   * without them the vertices are not moved. Its place in the animations
+   * is the instance's custom slot 3 (`instanceCustom` becomes 16 numbers
+   * an instance, `customSlots` 4; slots 0 to 2 stay the game's, and
+   * `setCustomAt(i, v, 3)` is a RangeError; hooks read slot 3 as
+   * `Vertex.instance3`: x the frame of the first clip, y the second's, z
+   * the second's weight, w 1; since API_MINOR 44 w is 2 + the instance's
+   * index, its bone overrides' row). It culls by the animations' sphere. It has
+   * no levels of detail (`setLevels` with anything but `[]` is a
+   * TypeError). Its sync runs in
+   * script (InstancedMesh's native sync is for InstancedMesh's own).
+   * DIFFERENCES from a SkinnedMesh posed by a mixer: between baked frames
+   * the two around are blended linearly (a mixer slerps each bone: at 30
+   * fps the poses differ by well under a pixel for most rigs), and a
+   * crossfade blends the two clips' final matrices linearly (a mixer
+   * blends each bone's transform, then walks the rig). Motion vectors take
+   * each instance's place the frame before from its kept instances, so a
+   * crowd's limbs leave no trail under temporal anti-aliasing. */
+  export class InstancedSkinnedMesh extends InstancedMesh {
+    constructor(
+      geometry: BufferGeometry,
+      material: Material,
+      count: number,
+      bakedAnimations?: BakedSkinnedAnimations | null,
+    );
+    readonly isInstancedSkinnedMesh: true;
+    /** The animations its instances play, or null (settable). */
+    bakedAnimations: BakedSkinnedAnimations | null;
+    /** Instance `index` at `time` seconds of `clip` (an index, a name or
+     * the AnimationClip baked), crossfading toward `time2` of `clip2` by
+     * `weight` (0 to 1; none with -1 or a weight of 0). Times wrap as
+     * `frameAt`'s. Sets `instanceCustom.needsUpdate`. A TypeError without
+     * animations, a RangeError for an instance or clip that is not
+     * there. */
+    setAnimationAt(
+      index: number,
+      clip: number | string | AnimationClip,
+      time: number,
+      clip2?: number | string | AnimationClip,
+      time2?: number,
+      weight?: number,
+    ): this;
+    // -- Bone overrides (since API_MINOR 44, INSTANCED_BONE_OVERRIDES_MINOR) --
+    // ENGINE EXTENSION: per-instance local rotations of a few joints on top
+    // of the shared clip (foot placement and foot locking on slopes, a head
+    // turned toward a target), applied after the clip's sample and before
+    // the bone hierarchy: a joint's descendants follow it, in every pass
+    // (colour, shadows, prepasses, motion vectors), built-in materials and
+    // hooks alike, on every backend.
+    //
+    //   crowd.setBoneOverrideJoints(["thigh.L", "shin.L", "foot.L", "thigh.R", "shin.R", "foot.R"]);
+    //   const legs = new Float32Array(crowd.count * 6 * 4); // instance-major, joint, xyzw
+    //   // each frame: solve each robot's leg IK into `legs`, then
+    //   crowd.setBoneOverrides(legs);
+    //
+    // A joint's local transform is its parent bone's world inverse times its
+    // own world, read from the baked pose where the instance stands (frames
+    // and crossfade blended as the vertex stage blends them; a bone without
+    // a parent bone is local to the mesh's own space). "replace" sets its
+    // rotation (three.js `bone.quaternion.copy(q)`), "multiply" turns the
+    // clip's by it (`bone.quaternion.multiply(q)`); its position and scale
+    // stay the clip's. Nested joints compose down the chain whatever order
+    // they are listed in. A quaternion of four zeros is no override (the
+    // clip's pose); others are normalized.
+    //
+    // COST: the runtime turns each frame's quaternions into one 3×4
+    // correction a joint an instance (about 0.25 ms of one CPU core a frame
+    // for 200 instances × 6 joints, none for instances without overrides),
+    // sent to the GPU as a texture of 48 bytes a correction (61 KB for 200
+    // × 6; 1,536 texels a row) that the vertex stage reads only for bones
+    // under an overridden joint. `setBoneOverrides` charges 1 fuel
+    // unit a number (4 a quaternion), as instance custom data does. The
+    // texture rides with the instances (not the image budget), as instance
+    // buffers do. DIFFERENCES from posing a SkinnedMesh's bones: the
+    // corrected joint's matrix is the blended baked one turned rigidly, so
+    // between frames and mid-crossfade it carries the blend's slight shear
+    // as the clip's own pose does; the culling sphere stays the baked
+    // poses' (an override reaching far outside it may be culled early);
+    // motion vectors take this frame's corrections for the frame before.
+    // Copies and clones start without overrides.
+    /** The declared joints (baked skeleton bone indices), in the order the
+     * overrides' data takes them; empty before `setBoneOverrideJoints`. */
+    readonly boneOverrideJoints: readonly number[];
+    /** How an override takes its joint's rotation. */
+    readonly boneOverrideMode: "replace" | "multiply";
+    /** Declares 1 to 16 joints (bone indices or `boneNames`) whose local
+     * rotation each instance may override, every override cleared, and
+     * sets each instance's custom slot 3's w to 2 + its index (its row);
+     * `null` takes the overrides away (so do new `bakedAnimations`). A
+     * TypeError without baked animations (or ones baked below 1.44) or for
+     * a mode that is neither; a RangeError for an unknown or repeated
+     * joint, past 16 joints or past 522,752 overrides (capacity ×
+     * joints). */
+    setBoneOverrideJoints(
+      joints: readonly (number | string)[] | null,
+      mode?: "replace" | "multiply",
+      options?: { root?: number | string | boolean | null },
+    ): this;
+    /** Writes overrides from instance `first` (default 0): for each
+     * instance in turn, for each declared joint in order, a quaternion's x,
+     * y, z, w (`data.length` a multiple of 4, at most (capacity − first) ×
+     * joints × 4; zeros: none). `null` clears every override. The one call
+     * a frame for a whole crowd: the numbers are copied, so the array may
+     * be reused. A RangeError for numbers past the capacity, a length not
+     * whole quaternions or a NaN or infinite number (nothing written); a
+     * TypeError before `setBoneOverrideJoints` or for anything but a
+     * Float32Array. */
+    setBoneOverrides(data: Float32Array | null, first?: number): this;
+    /** One instance's override of one declared joint (its place in
+     * `boneOverrideJoints`, or its bone name); null for none. */
+    setBoneOverrideAt(
+      index: number,
+      joint: number | string,
+      quaternion: Quaternion | null,
+    ): this;
+    /** Every instance's overrides cleared (the joints kept). */
+    clearBoneOverrides(): this;
+    // -- Root offsets (since API_MINOR 45, INSTANCED_ROOT_OFFSETS_MINOR) --
+    // ENGINE EXTENSION: a per-instance translation of a root joint beside
+    // the rotation overrides (a crouch, a stagger, a hip bob, root motion
+    // taken out of a clip), named by `setBoneOverrideJoints(joints, mode,
+    // { root })`: `true` for the baked skeleton's first bone without a
+    // parent bone, or a bone index or name; the joints may then be `[]`.
+    // Each instance's offset is added to that joint's local translation
+    // (in its parent bone's space; the mesh's own for a root bone) after
+    // the clip's sample and its rotation override, so everything below it
+    // follows, in every pass on every backend. A root that is not among
+    // the joints takes a correction slot of its own (the texture and the
+    // cost above count it as a joint). Offsets are cleared with the
+    // joints; `setBoneOverrides(null)` and `clearBoneOverrides` leave them.
+    /** The root joint (bone index) `setRootOffsets` moves; -1 without. */
+    readonly rootOffsetJoint: number;
+    /** Writes root offsets from instance `first` (default 0): x, y, z an
+     * instance (`data.length` a multiple of 3, at most (capacity − first)
+     * × 3; zeros: none); `null` clears them. 1 fuel unit a number. A
+     * RangeError for numbers past the capacity, a length not whole vectors
+     * or a NaN or infinite number (nothing written); a TypeError without a
+     * root joint or for anything but a Float32Array. */
+    setRootOffsets(data: Float32Array | null, first?: number): this;
+    /** One instance's root offset; null for none. */
+    setRootOffsetAt(index: number, offset: Vector3 | null): this;
+  }
+  // -- Levels of detail generation (since API_MINOR 40) --
+  /** three.js r185's addon `SimplifyModifier`
+   * (examples/jsm/modifiers/SimplifyModifier.js), exported here as the
+   * engine has no addons path (since API_MINOR 40; before it the
+   * constructor is a TypeError). `modify(geometry, count)` gives a new
+   * indexed geometry with `count` fewer vertices, counted as three.js
+   * counts them after merging vertices whose position, uv, normal, tangent
+   * and color agree within 1e-4 (`BufferGeometryUtils.mergeVertices`), and
+   * those attributes as Float32 attributes; morph targets, groups and
+   * other attributes go, as in three.js. A count of 0 (or NaN) removes
+   * none; a count that never counts down to 0 (negative, fractional,
+   * Infinity) as many as can go. DIFFERENCE: the engine chooses what goes
+   * by quadric error (half-edge collapse after Solstice's builder: every
+   * surviving vertex is an original one, UV seams and hard edges keep
+   * their sides' attributes, open borders never move, and a texture
+   * sliding counts as error) rather than three.js's Melax cost, so the
+   * triangles differ from three.js's for the same count. The same input
+   * gives the same output bits natively and in browsers. */
+  export class SimplifyModifier {
+    constructor();
+    modify(geometry: BufferGeometry, count: number): BufferGeometry;
+  }
+  /** ENGINE EXTENSION: `generateLods`'s options. */
+  export interface GenerateLodsOptions {
+    /** Levels made beyond the mesh's own: 1 to 16 (default 3; an
+     * InstancedMesh takes at most 7). Fewer come back where another level
+     * would not drop a twentieth of the triangles. */
+    levels?: number;
+    /** Each level's triangles as a fraction of the one before, above 0
+     * and below 1 (default 0.5). */
+    ratio?: number;
+    /** The most pixels a level may be off where it shows (default 1). */
+    errorPx?: number;
+    /** Thin a mesh of many (8 or more) separate small pieces, such as
+     * grass blades or leaves: each level keeps about `ratio` of the pieces
+     * (spread evenly by where they are, each level's among the last's) and
+     * enlarges the survivors, flat ones across first, tubes thicker, so
+     * the total area stays the same (default false). Pieces much wider
+     * than most, and the rest of the mesh, simplify as usual. */
+    thin?: boolean;
+    /** The camera whose `fov` the distances are for (default a fov of 50,
+     * PerspectiveCamera's default). */
+    camera?: PerspectiveCamera;
+    /** The viewport height in pixels the distances are for (default
+     * 1080). */
+    screenHeight?: number;
+    /** Each level's hysteresis, as `LOD.addLevel` takes it (default 0). */
+    hysteresis?: number;
+    /** Since API_MINOR 48 (`LOD_OPEN_BORDERS_MINOR`; older games' is not
+     * read): false lets open borders, and seams where three or more
+     * triangles meet, move along themselves, their movement counted as
+     * error, so a mesh of open pieces (leaf cards, open shells, sheets
+     * meeting at seams) simplifies past the floor its locked borders set,
+     * each piece down to one triangle (default true: they stay where they
+     * are). A crown of separate small pieces thins better with `thin`. */
+    lockBorders?: boolean;
+    /** Since API_MINOR 48 (`LOD_IMPOSTOR_MINOR`; older games' is not read):
+     * a last level of three crossed cards through the centre of the mesh's
+     * bounds (two upright at right angles and one level), textured with the
+     * mesh as seen straight at each, baked on the CPU into one atlas of
+     * `size`-texel square tiles (8 to 256, default 64), drawn alpha tested
+     * by a `MeshStandardMaterial` of its own (the level's `material`, its
+     * `shadowSide` `BackSide`: each upright card is a pair of triangles a
+     * side and the level card faces up, casting nothing onto them; its
+     * geometry's `userData.impostor` true; 10 triangles). A texel takes
+     * the nearest surface's colour: vertex colours times the material's
+     * `color`, times its `map` where that is a `DataTexture` of RGBA8 data
+     * (other maps are not read: the colour alone). Its `lodError` is the
+     * farthest the mesh lies from the cards (at least the level before's),
+     * so in a `LodBudget` it draws where that is within `errorPx`, or where
+     * the budget runs out. For foliage seen from afar; an InstancedMesh's
+     * impostor counts among its 7 levels. */
+    impostor?: boolean | { size?: number };
+  }
+  /** ENGINE EXTENSION (since API_MINOR 40; before it a TypeError): levels
+   * of detail from a mesh's simplified geometries, made by quadric
+   * half-edge collapse as `SimplifyModifier` makes them, every surviving
+   * vertex keeping all its own attributes (UV seams, normals, colors,
+   * tangents and skin weights exactly) and open borders kept. Each level
+   * has about `ratio` of the triangles of the one before and its error in
+   * world units (the farthest any source vertex lies from it, how far a
+   * texture slid or changed weights could move a vertex, how far thinning
+   * moved one; more than the level before's, a level no farther off replacing it so no two switch at one distance) in its geometry's
+   * `userData.lodError`. A level shows from the camera distance where that
+   * error spans `errorPx` pixels on a `screenHeight`-pixel viewport:
+   * `error × screenHeight / (2 tan(fov / 2) × errorPx)`.
+   *
+   * For a Mesh: a three.js `LOD` taking the mesh's name and transform,
+   * level 0 a mesh of its own geometry and each further level one of a
+   * simplified geometry, all sharing its material and shadow flags (a
+   * SkinnedMesh's levels are SkinnedMeshes bound to its skeleton); the
+   * mesh itself is left as it was. For a BufferGeometry: the same with a
+   * new MeshStandardMaterial. For an InstancedMesh: `setLevels` with the
+   * simplified geometries and their distances, and the mesh back. A
+   * geometry with more than one group is a TypeError (one group, as
+   * built-in shapes have, carries over as a group of the whole level). The work is native, charged to
+   * the call's fuel in proportion to what it did; a geometry has at most
+   * 1,048,576 vertices and triangles (RangeError). */
+  export function generateLods(mesh: InstancedMesh, options?: GenerateLodsOptions): InstancedMesh;
+  export function generateLods(target: Mesh | BufferGeometry, options?: GenerateLodsOptions): LOD;
+
+  // -- The levels of detail's triangle budget (since API_MINOR 45) ----------
+  /** 45 from host API 1.45 (undefined before: feature-detect with
+   * `import * as scene from "starhermit:scene"` and
+   * `scene.LOD_BUDGET_MINOR !== undefined`): `LodBudget` and
+   * `renderer.lodBudget`. */
+  export const LOD_BUDGET_MINOR: number;
+  /** `new LodBudget(options)`'s options (since API_MINOR 45). */
+  export interface LodBudgetOptions {
+    /** The most triangles the members draw a frame: 0 or more, `Infinity`
+     * for no limit (default 1,000,000). Every visible instance draws at
+     * least its coarsest level, whose triangles count even past it. */
+    triangles?: number;
+    /** The floor in pixels: no instance refines past a level whose
+     * projected error is at most this (finite, 0 or more; default 1). */
+    errorPx?: number;
+    /** How far, as a fraction, an instance's error must fall below what
+     * won it a finer level before it gives the level back (finite, 0 or
+     * more; default 0.1). */
+    hysteresis?: number;
+    /** The viewport height errors are measured on, in pixels (default
+     * null: the renderer's drawing buffer's). */
+    screenHeight?: number | null;
+  }
+  /** ENGINE EXTENSION (since API_MINOR 45; absent before): a scene-wide
+   * triangle budget over levels of detail. Its members are three.js `LOD`s
+   * whose levels are meshes and `InstancedMesh`es with levels
+   * (`setLevels`), each level's geometry carrying its error in world units
+   * as `userData.lodError` (as `generateLods` makes them; level 0's may be
+   * left out and counts as 0). A level's triangles are its geometry's
+   * index count (or position count) over 3.
+   *
+   * While it is `renderer.lodBudget`, each frame (in the scene's sync,
+   * once the camera is known, before shadows and drawing) it chooses its
+   * members' levels for `renderer.camera` in place of their distances:
+   * every visible instance starts at its coarsest level, and the instance
+   * whose level shows the largest projected error is refined to its next
+   * finer level first, until the next refinement would pass `triangles` or
+   * every error is at most `errorPx`. The projected error of a level is
+   * `lodError × scale × screenHeight × zoom / (2 tan(fov / 2) × distance)`
+   * pixels for a PerspectiveCamera (`scale` the instance's largest world
+   * axis scale, `distance` from the camera to its geometry's bounding
+   * sphere's center) and `lodError × scale × screenHeight × zoom / (top -
+   * bottom)` for an OrthographicCamera; ties go to the member added first,
+   * then the lower instance index. Instances out of the camera's frustum
+   * (their geometry's bounding sphere, for a `frustumCulled` member) cost
+   * nothing and draw their coarsest level (and cast its shadow).
+   *
+   * Hysteresis: an instance that drew finer than a level last frame counts
+   * that level's error `1 + hysteresis` times, for the floor and for the
+   * order, so a refinement is kept until its error falls that fraction
+   * below what won it and two instances near the same error do not trade
+   * levels frame after frame. With `hysteresis` 0 each frame is chosen
+   * afresh.
+   *
+   * The choice runs natively (the same Rust in browsers, so the same
+   * levels), in O(n log n) for n member instances, its buffers kept from
+   * frame to frame; it is charged to the frame's fuel by its instances and
+   * refinements. Render-target passes draw the levels the frame chose. A
+   * member that is not drawn (invisible or under an invisible parent, not
+   * in the scene, not on the camera's layers, or an LOD whose `autoUpdate`
+   * is false) is left out and keeps its own levels; so is one whose levels
+   * lose their `lodError` after it was added (with a console warning). An
+   * LOD in the budget shows its chosen level as `getCurrentLevel()` and
+   * its levels' `visible`; its `update(camera)` called by the game is
+   * three.js's as ever. Out of a budget, or with `renderer.lodBudget`
+   * null, LODs and InstancedMeshes choose by distance as before. */
+  export class LodBudget {
+    constructor(options?: LodBudgetOptions);
+    readonly isLodBudget: true;
+    /** See `LodBudgetOptions` (RangeError outside its range). */
+    triangles: number;
+    errorPx: number;
+    hysteresis: number;
+    screenHeight: number | null;
+    /** Adds members (an LOD whose levels are not all meshes with known
+     * errors, or anything else, is a TypeError); a member of another
+     * budget moves to this one. */
+    add(...objects: (LOD | InstancedMesh)[]): this;
+    /** Takes members out: they go back to their own levels. */
+    remove(...objects: (LOD | InstancedMesh)[]): this;
+    has(object: unknown): boolean;
+    /** The members in the order they were added (a frozen copy). */
+    readonly members: readonly (LOD | InstancedMesh)[];
+    /** Last frame's triangles drawn by the members. */
+    readonly trianglesUsed: number;
+    /** Last frame's effective threshold: the largest projected error, in
+     * pixels, of any drawn instance's level (at most `errorPx` when the
+     * floor stopped the refining, above it when the budget did). */
+    readonly thresholdPx: number;
+    /** Last frame's member instances drawn (in view) and culled. */
+    readonly drawn: number;
+    readonly culled: number;
+    /** Last frame's refinements. */
+    readonly refinements: number;
+    /** What stopped last frame's refining: `"budget"` (the next refinement
+     * would pass `triangles`), `"floor"` (every error within `errorPx`) or
+     * `"none"` (every instance at its finest, or no frame yet). */
+    readonly limitedBy: "none" | "floor" | "budget";
+  }
   /** Points (three.js `Points`): a square per vertex of the geometry's
    * `position` in its draw range, colored by its `color` attribute when the
    * material has `vertexColors`. Each point counts as a mesh instance (a
@@ -6467,7 +10738,9 @@ declare module "starhermit:scene" {
      * only bursts). */
     rate?: number;
     /** A particle's life in seconds, or [min, max] (uniformly between;
-     * 0.001 to 3600; default 1). */
+     * 0.001 to 3600; default 1). Since API_MINOR 40 longer lives too, and
+     * `Infinity` (alone or as the longer end): every particle lives until
+     * cleared, its ramps held at their first values. */
     life?: number | readonly [number, number];
     /** "world" (default): particles spawn where the emitter is and stay in
      * the world as it moves on. "local": they move with it. */
@@ -6475,8 +10748,9 @@ declare module "starhermit:scene" {
     /** Where particles start round the emitter's origin (or a burst's
      * point): "point" (default), "box" (anywhere within ±`extent` on each
      * axis), "sphere" (anywhere within radius `extent`) or "shell" (on
-     * that sphere). */
-    shape?: "point" | "box" | "sphere" | "shell";
+     * that sphere). Since API_MINOR 40 also "ring" (on a circle of radius
+     * `extent` in the emitter's XZ plane) and "disc" (anywhere within it). */
+    shape?: "point" | "box" | "sphere" | "shell" | "ring" | "disc";
     /** The box's half extents (a number: a cube) or the sphere's radius. */
     extent?: number | ParticleVector;
     /** A spawned particle's velocity (units a second; default 0), plus up
@@ -6517,6 +10791,129 @@ declare module "starhermit:scene" {
      * factor of each particle's own (default 0; never below 0), so pieces
      * of debris differ in shape. */
     scaleSpread?: number | ParticleVector;
+    // Since API_MINOR 40 (PARTICLE_FORCES_MINOR; unknown options before).
+    // Forces and colliders act in the particles' space: the world's, or the
+    // emitter's with `space: "local"`. Wind, curl and the vortex move the
+    // air, which carries a particle through its `drag` (without drag they
+    // do nothing), as Solstice's particles do. An emitter using any of
+    // these steps its particles one at a time (no column layout), still
+    // deterministically, natively and in browsers alike.
+    /** The air's velocity (units a second; default 0). */
+    wind?: ParticleVector;
+    /** Curl noise moving the air (swirls that neither bunch particles up
+     * nor thin them out): a strength (units a second), or { strength,
+     * scale (feature size, default 4), change (cells a second, default
+     * 0.2) }; null none. */
+    curl?: number | ParticleCurl | null;
+    /** Upward acceleration at birth, fading to none at the end of its life
+     * (hot gas; default 0). */
+    buoyancy?: number;
+    /** The air turning about `direction` through the emitter's origin,
+     * radians a second (default 0). */
+    vortex?: number;
+    /** Acceleration towards the emitter's origin (default 0). */
+    attract?: number;
+    /** A floor: its height (a +Y plane particles slide along, "clamp"), or
+     * a collider with a `height` (default null: none). */
+    floor?: number | (ParticleCollider & { height?: number }) | null;
+    /** Planes and heightfields, at most 4 with the floor. */
+    colliders?: readonly ParticleCollider[] | null;
+    /** A wobble drawn about each particle's path (it does not move the
+     * particle): an amplitude, or { amplitude (a number or per axis; x and
+     * y follow a sine, z its cosine, so equal x and z sway in a circle),
+     * frequency (cycles a second, or [min, max], each particle its own;
+     * default 1) }. Each particle has its own phase, hashed as twinkle's. */
+    sway?: number | ParticleSway | null;
+    /** How `speed` is pointed: "cone" (default: within `spread` of
+     * `direction`), "planar" (anywhere in the plane across `direction`: a
+     * ring of spray) or "radial" (out from the origin through the spawn
+     * point, `direction` at the origin). */
+    velocityMode?: "cone" | "planar" | "radial";
+    /** Each particle's size times 1 ± this (0 to 1, its own factor). */
+    sizeSpread?: number;
+    /** Point sprites lit as surfaces are (default false): camera-facing
+     * quads `material.size` world units across with a Lambert material made
+     * from the PointsMaterial (its color, map, opacity, blending), lit by
+     * the sun through its shadow maps with a Henyey–Greenstein phase
+     * (`phase`), by the environment and ambient light, and by the scene's
+     * other lights as a quad facing the camera. Every light a lit material
+     * takes reaches them (up to 16 a frame, each through its own shadow
+     * maps where the emitter receives shadows); unlike Solstice's
+     * particles, which trace only the two strongest lights at each
+     * particle past walls, no light is picked out or traced. GPU emitters'
+     * lit particles are lit the same way. ENGINE EXTENSION. */
+    lit?: boolean;
+    /** Point sprites fading into the scene where they meet it, over this
+     * many units of view depth (`renderer.sceneDepth`; default 0: none):
+     * camera-facing quads as with `lit`, blended. ENGINE EXTENSION. */
+    soft?: number;
+    /** A lit particle's scattering asymmetry, −1 to 1 (default 0.2: mostly
+     * onward, so mist glows with the sun behind it). */
+    phase?: number;
+    /** Point sprites as camera-facing quads `material.size` world units
+     * across, unlit (default false; `lit` and `soft` draw so too), as GPU
+     * emitters draw theirs. ENGINE EXTENSION. */
+    billboard?: boolean;
+    /** Since API_MINOR 40 (`PARTICLE_ROTATION_MINOR`; an unknown option
+     * before): each particle's angle as it spawns, in radians (default 0;
+     * −10^6 to 10^6), plus up to ± `rotationSpread` of its own (default 0;
+     * π: any angle). With `spin` it turns at `spin` radians a second (the
+     * same range; default 0), plus up to ± `spinSpread` of its own
+     * (default 0), so confetti flutters each at its own pace: its angle at
+     * age a is its start plus its spin × a (no drag, no ramp). Each
+     * particle's share of the spreads (and its axis) is hashed from its
+     * spawn number and the seed, never drawn from the random stream, so
+     * nothing else about the particles changes and live ones turn too.
+     * Point sprites (and `lit`, `soft` or `billboard` quads) turn in the
+     * view about their centres, counterclockwise on the screen for a
+     * positive angle (as three.js's `SpriteMaterial.rotation`), their `map`
+     * with them; instances turn about `rotationAxis`. */
+    rotation?: number;
+    rotationSpread?: number;
+    spin?: number;
+    spinSpread?: number;
+    /** Since API_MINOR 40: the axis instances turn about, in the
+     * particles' space (made a unit vector; not zero). Default null: each
+     * particle an axis of its own, uniform over the sphere, so debris
+     * tumbles. Point sprites and their quads ignore it. */
+    rotationAxis?: ParticleVector | null;
+  }
+  /** Since API_MINOR 40: a plane (the default) or a heightfield particles
+   * collide with, in the particles' space. */
+  export interface ParticleCollider {
+    /** A plane: solid below `normal · p = offset` (normal default +Y,
+     * offset default 0). */
+    normal?: ParticleVector;
+    offset?: number;
+    /** A heightfield instead: `columns × rows` heights (2 to 256 each way,
+     * x fastest, 65,536 at most over an emitter's colliders) over `size`
+     * ([x, z]) from `origin` ([x, z], its least corner), bilinear between
+     * them; solid below, nothing outside its area. */
+    heights?: ArrayLike<number>;
+    columns?: number;
+    rows?: number;
+    origin?: readonly [number, number];
+    size?: readonly [number, number];
+    /** "bounce" (a collider's default: `restitution` of the speed into
+     * the surface comes back out), "clamp" (a floor's default: it slides
+     * along), "stick" (it stays there, still ageing) or "kill". */
+    response?: "bounce" | "clamp" | "stick" | "kill";
+    /** 0 to 1 (default 0.5). */
+    restitution?: number;
+    /** The share of the speed along the surface lost at each contact, 0
+     * to 1 (default 0). */
+    friction?: number;
+  }
+  /** Since API_MINOR 40: see `ParticleEmitterOptions.sway`. */
+  export interface ParticleSway {
+    amplitude?: number | ParticleVector;
+    frequency?: number | readonly [number, number];
+  }
+  /** Since API_MINOR 40: see `ParticleEmitterOptions.curl`. */
+  export interface ParticleCurl {
+    strength?: number;
+    scale?: number;
+    change?: number;
   }
   /** A per-particle oscillation (since API_MINOR 38). Each particle has a
    * phase and a frequency of its own, hashed from its spawn number and the
@@ -6546,7 +10943,10 @@ declare module "starhermit:scene" {
   // camera, usually) moves `context.listener`, and each `PositionalAudio`
   // its PannerNode, once a frame after the scene's sync, ramping to where
   // their objects are over the frame's delta as three.js does (a
-  // PositionalAudio only while it plays). They need starhermit:audio
+  // PositionalAudio only while it plays; since API_MINOR 42,
+  // `AUDIO_FOLLOW_SUSPENDED_MINOR`, while the context is suspended they set
+  // their parameters at its time instead of ramping, so a held mixer clock
+  // never fills the automation queue). They need starhermit:audio
   // imported and `SPATIAL_AUDIO_MINOR` (37): a TypeError otherwise. Buffers
   // are starhermit:audio's `AudioBuffer`s (`context.decodeAudioData`,
   // `createBuffer`); sounds of clips placed in 3D are `play(clip, {
@@ -6662,16 +11062,24 @@ declare module "starhermit:scene" {
     /** A copy of its settings. */
     readonly options: ParticleEmitterOptions;
     /** Changes some settings (all but `capacity`); the live particles stay
-     * and keep their lives. */
+     * and keep their lives. Since API_MINOR 40 a set the range check
+     * refuses (a RangeError) leaves every setting as it was (before, the
+     * refused values stayed and the next frame's sync threw). */
     set(options: ParticleEmitterOptions): this;
     /** Spawns `count` particles (default 1) at the next step, at `at` in the
      * emitter's space (default its origin) plus the shape's offset. Past the
-     * capacity they are dropped. */
+     * capacity they are dropped. At most 256 bursts wait for a step: since
+     * API_MINOR 40 one more is a RangeError (before, it was dropped). Since
+     * API_MINOR 43 (`PARTICLE_FLIPBOOK_MINOR`) as many as its capacity wait
+     * (each burst spawns at least one particle, so a step's work stays
+     * within what the emitter holds; each call is charged as script). */
     burst(count?: number, at?: ParticleVector, options?: ParticleBurstOptions): this;
     /** Since API_MINOR 38 (absent before): runs it `seconds` (0 to 600)
      * ahead now, from where it is, as frames of at most 0.25 s would,
      * paused or not, so a steady emitter starts full. Charged as those
-     * steps (one unit each and one each 8 particles), each before it runs. */
+     * steps (one unit each and one each 8 particles), each before it runs.
+     * Since API_MINOR 40 it runs the settings a `set` made this frame (1.38
+     * and 1.39 ran the last frame's until the sync sent them). */
     prewarm(seconds: number): this;
     /** Lets every live particle go. */
     clear(): this;
@@ -7065,6 +11473,41 @@ declare module "starhermit:scene" {
   // first four directional or spot lights (in scene order) with
   // `castShadow` cast, each with its own shadow map; other lights' shadows
   // are ignored.
+  //
+  // Since API_MINOR 43 (games declaring `engine.minor=43` or later) point
+  // and spot lights are clustered, as Unity URP's Forward+ lights its
+  // additional lights: up to 64 a frame besides the 16 light slots (which
+  // keep directional, hemisphere and probe lights and point lights whose
+  // shadow takes a shadow map), so 80 lights besides ambient light draw
+  // (`budgets().lights`). The engine culls them per screen tile (16 × 9
+  // over the view) and depth bin (32 along it): a pixel shades only the
+  // lights whose reach (`distance`, and a spot's cone) can touch it, each
+  // with exactly the falloff, cone and reflection three.js r185 gives it.
+  // A light with no `distance` (0) reaches everywhere and costs every
+  // pixel; give lights a `distance` to keep them cheap. Past 64 clustered
+  // lights, the rest (in scene order) are left out and counted in
+  // `stats().skippedObjects`.
+  //
+  // Spot lights' shadows (`castShadow`, `shadow.mapSize` and the rest of
+  // `SpotLightShadow`, as in three.js) go to a shadow atlas, as URP's
+  // additional-lights shadow atlas: up to 8 spots a frame, each map 64 to
+  // 1024 texels a side (`mapSize` clamped), side by side in one of the
+  // four shadow maps (a grid of cells as wide as the largest map: 1, 2×2
+  // or 3×3). The atlas takes the map after the directional lights' (with
+  // three cascades, the fourth); point lights' maps come after it. When
+  // more spots cast than fit, 8 win: those whose reach (the cone's range)
+  // meets the camera's view, then the nearest the camera, then scene
+  // order; the others light unshadowed. `shadow.autoUpdate` false and
+  // `needsUpdate` work as in three.js: a kept spot keeps the view its map
+  // was drawn with until `needsUpdate`, and while every spot in the atlas
+  // is kept and nothing changed the whole atlas is kept (not drawn). When
+  // any spot draws (autoUpdate true, needsUpdate, a spot joining or
+  // leaving the atlas, or one moving to another cell), the whole atlas is
+  // drawn again, each kept spot from its kept view: the same map as
+  // three.js keeps unless that spot's casters moved meanwhile (three.js
+  // would still show them where they were). Lookups are three.js's PCF or
+  // basic (`receiverPlane` takes PCF). Older games' spot lights take one
+  // of the four maps each, as before.
   export abstract class Light extends Object3D {
     color: Color;
     intensity: number;
@@ -7108,8 +11551,12 @@ declare module "starhermit:scene" {
    * Since API_MINOR 33 a light may take the engine's receiver-plane
    * filter in place of three.js's (`receiverPlane`, not three.js).
    *
-   * Point lights cast no shadows; at most four lights cast (the first
-   * directional or spot lights with `castShadow` in scene order). */
+   * Before API_MINOR 40 point lights cast no shadows. Since API_MINOR 40
+   * a point light's `shadow` is three.js r185's `PointLightShadow` (see
+   * `PointLight.shadow`). At most four maps are drawn: the directional
+   * and spot lights' with `castShadow` in scene order (each cascade a
+   * map), then point lights', so point lights lose theirs first, to the
+   * slots and to the effect budget (with a note in Options). */
   export interface LightShadow {
     /** Since API_MINOR 23 the shadow camera (an `OrthographicCamera`, or a
      * spot's `PerspectiveCamera`), which three.js's `copy` clones. */
@@ -7149,8 +11596,14 @@ declare module "starhermit:scene" {
     /** Since API_MINOR 23, three.js's (default 8): `VSMShadowMap`'s blur,
      * which the engine does not draw (VSM draws as PCF). */
     blurSamples: number;
-    /** Since API_MINOR 23, three.js's (default true and false). The engine
-     * draws every map each frame whatever they say. */
+    /** Since API_MINOR 23, three.js's (default true and false). Since
+     * API_MINOR 40 they act as three.js r185's: with `autoUpdate` false
+     * the map is drawn once and then kept, with the camera it was drawn
+     * with (the light may move; its map and lookup do not follow), until
+     * `needsUpdate` is set true, which draws it again that frame and goes
+     * back to false (`renderer.shadowMap.autoUpdate` and `needsUpdate` do
+     * the same for every map). Before API_MINOR 40 the engine draws every
+     * map each frame whatever they say. */
     autoUpdate: boolean;
     needsUpdate: boolean;
     /** Before API_MINOR 23: a directional light's reach along the view
@@ -7176,7 +11629,35 @@ declare module "starhermit:scene" {
      * `renderer.shadowMap.type` apply to every map. Other values are a
      * RangeError, and setting it before API_MINOR 26 a TypeError, as the
      * scene syncs; spot lights ignore it. */
-    cascades?: { count?: number; maxDistance: number; splitLambda?: number } | null;
+    cascades?: {
+      count?: number;
+      maxDistance: number;
+      splitLambda?: number;
+      /** ENGINE EXTENSION (since API_MINOR 40, after Solstice's cached
+       * shadows; default false): the cascades keep their static casters.
+       * Casters that have not moved for 30 frames (and are neither skinned
+       * nor drawn through a custom material's code) are drawn once into a
+       * cache image per cascade, which is copied into the map each frame
+       * with the casters that move drawn over it; a cascade draws its
+       * cache again only when its view moves a coarse step (a 32nd of its
+       * padded width, in whole texels) or out of its padded depth range,
+       * when the light turns past its lag (0.03° for the nearest cascade
+       * to 0.37° for the farthest), or when a caster joins or leaves the
+       * cached ones (starts or
+       * stops moving, appears or goes). Since API_MINOR 41 a cached
+       * caster also leaves them for 30 frames when what it draws with
+       * changes though it stands still (its geometry or draw range, its
+       * opacity, its material's alpha, sides or map, that map's pixels
+       * written in place, an InstancedMesh's instances updated), a caster
+       * whose map is a render target's stays live, and a cascade draws
+       * its cache again when its light or the cascades' bounds change;
+       * before it only a caster's place counts. Far cascades take turns: at most
+       * one draws its cache again a frame. Each cache takes another map's
+       * bytes of the effect budget; one that does not fit draws every
+       * caster each frame, as without it. Not a boolean is a TypeError;
+       * before API_MINOR 40 it is not read. */
+      cached?: boolean;
+    } | null;
     /** ENGINE EXTENSION, not three.js (since API_MINOR 33; three.js r185
      * has no receiver-plane bias): a directional or spot light's
      * receiver-plane filter, false (the default) for the filter
@@ -7211,6 +11692,18 @@ declare module "starhermit:scene" {
     constructor(color?: ColorInput, intensity?: number, distance?: number, decay?: number);
     distance: number;
     decay: number;
+    /** Since API_MINOR 40, three.js r185's `PointLightShadow` (undefined
+     * before): a `PerspectiveCamera(90, 1, 0.5, 500)` per cube face (its
+     * far the light's `distance` when set), `mapSize` each face's side
+     * (default 512; the map holds the six faces, 3 × `mapSize` square, so
+     * at most 1365 a face), `bias` in the face's 0–1 depth, `normalBias`
+     * in world units, `radius`, `intensity`, `autoUpdate` and
+     * `needsUpdate` as `LightShadow`'s; `PCFShadowMap` filters five
+     * lookups on a disk across the direction, `BasicShadowMap` compares
+     * the nearest texel, and points nearer than `near` or past `far` are
+     * lit, as three.js's `getPointShadow`. The engine has no cube
+     * textures: the six faces lie side by side in one 2D depth map. */
+    readonly shadow: LightShadow;
   }
   /** A cone toward `target`: `angle` (radians, at most π/2) is its edge and
    * `penumbra` (0–1) the fraction of it that fades out. Point lights cast no
@@ -7231,6 +11724,87 @@ declare module "starhermit:scene" {
   export class HemisphereLight extends Light {
     constructor(skyColor?: ColorInput, groundColor?: ColorInput, intensity?: number);
     groundColor: Color;
+  }
+
+  // -- Post programs' access (since API_MINOR 43, POST_ACCESS_MINOR) ---------
+  /** 43 from host API 1.43 (undefined before: feature-detect with
+   * `import * as scene from "starhermit:scene"` and
+   * `scene.POST_ACCESS_MINOR !== undefined`): `renderer.post` programs
+   * may call `main_light_shadow(world)` and read `renderer.post.texture`
+   * (see `PostShader`), and `renderer.contactShadows` draw under
+   * `renderer.post`. */
+  export const POST_ACCESS_MINOR: number;
+
+  /** 43 from host API 1.43 (undefined before: feature-detect with
+   * `import * as scene from "starhermit:scene"` and
+   * `scene.SCENE_DEPTH_PRECISION_MINOR !== undefined`): `renderer.sceneDepth`
+   * holds the depth at full precision (red plus green) and
+   * `renderer.sceneDepthPrecision` reads `"full"`. */
+  export const SCENE_DEPTH_PRECISION_MINOR: number;
+
+  // -- Light probes (since API_MINOR 43, LIGHT_PROBE_MINOR) ------------------
+  // three.js r185's `SphericalHarmonics3` and `LightProbe`. Below API_MINOR
+  // 43 none of these exist: a named import fails to link, and a namespace
+  // import's `LIGHT_PROBE_MINOR` is undefined.
+
+  /** 43 from host API 1.43 (undefined before: feature-detect with
+   * `import * as scene from "starhermit:scene"` and
+   * `scene.LIGHT_PROBE_MINOR !== undefined`). */
+  export const LIGHT_PROBE_MINOR: number;
+  /** L2 spherical harmonics (bands 0 to 2) of RGB light, three.js r185's:
+   * `coefficients[i]` holds basis function i's red, green and blue (x, y,
+   * z), in three.js's order and normalization (the basis is
+   * `getBasisAt`'s: 0.282095; 0.488603 × y, z, x; 1.092548 × xy, yz;
+   * 0.315392 × (3z² − 1); 1.092548 × xz; 0.546274 × (x² − y²)). */
+  export class SphericalHarmonics3 {
+    constructor();
+    readonly isSphericalHarmonics3: true;
+    /** Nine coefficients. */
+    coefficients: Vector3[];
+    set(coefficients: Vector3[]): this;
+    zero(): this;
+    /** The radiance in the direction of the unit `normal`, into `target`. */
+    getAt(normal: Vector3, target: Vector3): Vector3;
+    /** The irradiance in the direction of the unit `normal` (the radiance
+     * convolved with the cosine lobe: 0.886227, 1.023328, 0.858086,
+     * 0.743125 z² − 0.247708 and 0.429043 times the bands' terms), into
+     * `target`: what a `LightProbe` of intensity 1 lights a surface facing
+     * `normal` with. */
+    getIrradianceAt(normal: Vector3, target: Vector3): Vector3;
+    add(sh: SphericalHarmonics3): this;
+    addScaledSH(sh: SphericalHarmonics3, s: number): this;
+    scale(s: number): this;
+    lerp(sh: SphericalHarmonics3, alpha: number): this;
+    equals(sh: SphericalHarmonics3): boolean;
+    copy(sh: SphericalHarmonics3): this;
+    clone(): SphericalHarmonics3;
+    /** The coefficients from 27 numbers (each one's r, g, b in turn) at
+     * `offset`. */
+    fromArray(array: ArrayLike<number>, offset?: number): this;
+    toArray<T extends { [index: number]: number } = number[]>(array?: T, offset?: number): T;
+    /** The nine basis functions at the unit `normal`, into `shBasis`. */
+    static getBasisAt(normal: Vector3, shBasis: number[]): void;
+  }
+  /** Irradiance from spherical harmonics, three.js r185's `LightProbe`:
+   * the scene's probes add up (each coefficient times its probe's
+   * `intensity`; `color` is unused, the position and rotation too) and
+   * every lit material (standard, physical, Lambert, Phong, toon, and
+   * custom materials' `light` hooks as indirect light) takes
+   * `sh.getIrradianceAt(normal) × intensity` along its world normal (the
+   * shading normal, normal maps included) per pixel as indirect diffuse
+   * light, as ambient light: through `BRDF_Lambert` of the diffuse color,
+   * ambient occlusion applied. The coefficients are linear light, any sign,
+   * within ±65,504 (others throw when the scene syncs). A scene's probes take two of its 16 extra light slots; a
+   * custom material that reads the frame's lights itself sees them as
+   * kinds 4 and 5. `LightProbeGenerator` is not offered. */
+  export class LightProbe extends Light {
+    constructor(sh?: SphericalHarmonics3, intensity?: number);
+    readonly isLightProbe: true;
+    sh: SphericalHarmonics3;
+    /** three.js's JSON of the probe (Object3D's fields without children,
+     * `color`, `intensity` and `sh`, the coefficients' 27 numbers); its
+     * `type` is `"Light"`, as three.js r185 writes it. */
+    toJSON(meta?: unknown): { metadata?: { version: number; type: string; generator: string }; object: Record<string, unknown> };
   }
 
   // -- Fog and the scene ----------------------------------------------------------
@@ -7358,7 +11932,76 @@ declare module "starhermit:scene" {
      * where r176 and r185 take Rec. 709's. A port of a page on three.js
      * r160 sets "r160" and keeps the page's strength as it is (not
      * squared). */
-    model?: "r185" | "r176" | "r160";
+    model?: "r185" | "r176" | "r160" | "urp";
+    // ENGINE EXTENSION (since API_MINOR 46, URP_BLOOM_MODEL_MINOR; a
+    // TypeError before): `model: "urp"` is Unity URP's whole bloom as URP
+    // 2022.3 draws it, for ports of URP looks, set as a URP Bloom volume
+    // is: `threshold` (gamma, default 0.9; converted and kneed as
+    // `prefilter: "urp"` does), `intensity` (default 0, URP's: no bloom
+    // until set; `strength` is read as its other name), `scatter`, `clamp`,
+    // `tint`, `highQualityFiltering`, `downscale` and `maxIterations`
+    // below. URP's prefilter (High Quality Filtering's 13-tap, or one
+    // bilinear tap; the colour at most `clamp`; the soft knee) runs at the
+    // frame's size halved (`downscale` "half") or quartered, into
+    // floor(log2(max(w, h))) − 1 levels within 1..maxIterations, each half
+    // the one before (rounded down), each blurred by a 9-tap Gaussian
+    // across and a 5-tap linear-sampled one down; the levels are upsampled
+    // from the lowest as lerp(level, below, lerp(0.05, 0.95, scatter)) (the
+    // level below bicubic with High Quality Filtering) and the result is
+    // added to the light before the grade and tone mapping as bloom ×
+    // intensity × tint (the tint divided by its luminance, as URP's uber
+    // pass does; bicubic with High Quality Filtering). `radius` and
+    // `resolution` are not used; `prefilter` may only be "urp". URP's
+    // lens dirt is not drawn. The tiers do not scale it: its downscale is
+    // the game's. Every backend draws it.
+    /** Since API_MINOR 46, with `model: "urp"`: URP's Scatter, 0–1,
+     * default 0.7 (lerped to 0.05–0.95 as URP's `SetupBloom` does). */
+    scatter?: number;
+    /** Since API_MINOR 46, with `model: "urp"`: URP's Clamp, the most
+     * light a pixel brings to the bloom, 0–65504, default 65472. */
+    clamp?: number;
+    /** Since API_MINOR 46, with `model: "urp"`: URP's Tint, default white:
+     * a Color (linear light), a 0xRRGGBB number or CSS color (sRGB,
+     * converted as three.js converts it: URP's `tint.linear`) or [r, g, b]
+     * (linear), each 0–65504; divided by its luminance as URP does, so it
+     * colours the bloom without brightening it (black is white). */
+    tint?: ColorInput;
+    /** Since API_MINOR 46, with `model: "urp"`: URP's High Quality
+     * Filtering, default false: the 13-tap prefilter and bicubic
+     * upsampling and composite. */
+    highQualityFiltering?: boolean;
+    /** Since API_MINOR 46, with `model: "urp"`: URP's Downscale, the first
+     * level's size, "half" (the default) or "quarter" of the frame. */
+    downscale?: "half" | "quarter";
+    /** Since API_MINOR 46, with `model: "urp"`: URP's Max Iterations, the
+     * most levels, a whole number 1–16, default 6. */
+    maxIterations?: number;
+    /** ENGINE EXTENSION (since API_MINOR 45, BLOOM_PREFILTER_MINOR; not
+     * read before): the bright pass. "three" (the default) is three.js's
+     * luminosity high pass (luma past `threshold`, a 0.01 smooth step).
+     * "urp" is Unity URP's soft-knee prefilter, for ports of URP looks:
+     * brightness b = max(r, g, b), soft = clamp(b − threshold + knee, 0,
+     * 2·knee)² / (4·knee + 1e-5), and the colour times max(soft, b −
+     * threshold) / max(b, 1e-4) (light just under the threshold glows a
+     * little, and hue is kept). The blurs and the sum are the `model`'s.
+     * Every backend draws it. Another string is a TypeError.
+     *
+     * Since API_MINOR 46 (URP_BLOOM_GAMMA_MINOR) "urp" takes `threshold`
+     * as a URP Bloom volume sets it: URP converts it with Unity's
+     * `Mathf.GammaToLinearSpace` (x/12.92 up to 0.04045, the sRGB curve
+     * below 1, x^2.2 from 1; 1.2 is 1.4937 linear) and hard-codes the knee
+     * at half the converted threshold, and its soft knee divides by
+     * 4·knee + 1e-4; the engine does the same, so a URP volume's threshold
+     * is copied as it is. Before 46 the threshold and knee are linear
+     * light (multiply a URP threshold by about 1.25–1.5 there). */
+    prefilter?: "three" | "urp";
+    /** Since API_MINOR 45: "urp"'s knee, 0–65504, default threshold × 0.5
+     * (0: a hard threshold). Checked with "three" too, and unused there.
+     * URP has no such setting (its knee is always half the threshold);
+     * since API_MINOR 46 a knee given here is in the threshold's units and
+     * converted with it (scaled by linear threshold / threshold, or 1/12.92
+     * at 0), so threshold × 0.5 stays URP's knee. */
+    knee?: number;
   }
   /** Ground-truth ambient occlusion, three.js r176's `GTAOPass` with
    * `OUTPUT.Default` (its `updateGtaoMaterial` and `updatePdMaterial`
@@ -7592,16 +12235,67 @@ declare module "starhermit:scene" {
    *                                             coord the pixel's position
    *   fn scene_color(uv: vec2f) -> vec4f   the scene's linear light
    *   fn scene_depth(uv: vec2f) -> f32     view depth of the nearest
-   *                                        opaque surface (65504: none)
+   *                                        opaque surface (65504: none;
+   *                                        since API_MINOR 43 at full
+   *                                        precision, see `sceneDepth`)
    *   fn world_position(uv: vec2f, depth: f32) -> vec3f
    *   fn camera_position() -> vec3f, fn screen_size() -> vec2f
    *   fn srgb_to_linear, fn linear_to_srgb
+   *   fn scene_velocity(uv: vec2f) -> vec3f  (since API_MINOR 40, an
+   *                                        engine extension) the scene's
+   *                                        motion: xy the offset in uv
+   *                                        from this pixel to where its
+   *                                        surface was the frame before
+   *                                        (opaque and masked objects,
+   *                                        their skins included; zero
+   *                                        where nothing drew, the sky
+   *                                        moving with the camera alone in
+   *                                        the temporal resolve), z the
+   *                                        reactive mask (coverage of
+   *                                        transparent objects and
+   *                                        particles). A program calling it
+   *                                        brings the velocity pass along
+   *                                        (the opaque objects' vertices
+   *                                        again, plus 12 bytes a pixel of
+   *                                        the scene). Custom materials'
+   *                                        vertex hooks are not applied in
+   *                                        it: their objects move as
+   *                                        placed.
+   *   fn main_light_shadow(world: vec3f) -> f32  (since API_MINOR 43,
+   *                                        POST_ACCESS_MINOR; an engine
+   *                                        extension) the primary light's
+   *                                        (the scene's first directional
+   *                                        light) shadow at a world point:
+   *                                        1 lit, 0 in shadow, from its
+   *                                        last cascade's map (the one
+   *                                        reaching farthest), the four
+   *                                        texels around the point compared
+   *                                        and blended bilinearly (no PCF
+   *                                        disk, no normal offset; the
+   *                                        light's bias and intensity
+   *                                        apply). 1 outside the map, past
+   *                                        its far plane, and where the
+   *                                        light casts no shadow: fog god
+   *                                        rays march it along the view ray
+   *   fn post_texture(uv: vec2f) -> vec4f, fn post_texture_size() -> vec2f,
+   *   fn has_post_texture() -> bool  (since API_MINOR 43) `texture`
+   *                                        sampled linearly (on WebGL 2, before 1.44.0, with the texture's own filters: a DataTexture's nearest), its texels as
+   *                                        stored (an sRGB texture is not
+   *                                        decoded: srgb_to_linear), uv
+   *                                        0..1 from its first row; zero
+   *                                        without one
    *   uniforms (numbers, vectors, matrices and vec4/matrix arrays; no
-   *   textures), 64 floats in whole vec4 slots; defines as constants. */
+   *   textures), 64 floats in whole vec4 slots; defines as constants.
+   * Before API_MINOR 43 those names are the game's own. */
   export interface PostShader {
     pixel: string;
     uniforms?: Record<string, ShaderUniform>;
     defines?: Record<string, number | boolean>;
+    /** Since API_MINOR 43 (an engine extension): one game texture the
+     * program reads (`post_texture`), a 2D texture (a 3D one is a
+     * TypeError as the frame syncs), read each frame; a water mask, a
+     * fog density map. Ignored before API_MINOR 43. */
+    texture?: Texture | null;
   }
   /** Anti-aliasing: none, three.js's `FXAAShader` or `SMAAPass` (SMAA 1x)
    * after the output, or 4× multisampling resolved before the other
@@ -7613,8 +12307,31 @@ declare module "starhermit:scene" {
    * straight to the window before). A game that never sets it keeps
    * three.js's canvas look: drawn straight to the window, fog and blending
    * in encoded color. A device without half-float color draws an assigned
-   * "off" straight too (its 8-bit post buffers draw every mode that way). */
-  export type AntialiasMode = "off" | "fxaa" | "smaa" | "msaa";
+   * "off" straight too (its 8-bit post buffers draw every mode that way).
+   *
+   * "taa" (since API_MINOR 40; a TypeError before) is the engine's
+   * temporal anti-aliasing with upscaling: the scene drawn with its
+   * projection jittered by a sub-pixel Halton(2, 3) offset over eight
+   * frames, each object's and skin's motion drawn into a velocity image,
+   * and every frame resolved with the last one's result reprojected by the
+   * nearest of its 3×3 pixels' motion, clipped to the neighbourhood's
+   * colours, with less history under transparent objects and particles
+   * (the reactive mask), and (since API_MINOR 42) dropped where a pixel's
+   * own motion (what the camera's motion does not explain) differs from
+   * the one kept where it was: a disocclusion, so a moving object leaves no
+   * trail even over a busy background such as a checkered floor, whose
+   * colours the clip alone let the object's through (games below 42 keep
+   * the clip alone); resolved into the window's size: a scene at a render
+   * scale below 1
+   * (`setPixelRatio`, `setSize`, the player's render scale and adaptive
+   * resolution) is upscaled by it. It runs before bloom and the output.
+   * three.js's `TAARenderPass` is different: it accumulates a still
+   * camera's jittered frames and starts again whenever anything moves.
+   * The history is dropped on a cut: a new `camera`, or
+   * `renderer.resetHistory()`. It needs half-float color and a depth
+   * format the device samples: without them FXAA stands in, with a note in
+   * Options. */
+  export type AntialiasMode = "off" | "fxaa" | "smaa" | "msaa" | "taa";
 
   /** How the scene is drawn. The game decides the camera, lights, shadows
    * on or off, fog, tone mapping, materials and the post effects, in
@@ -7638,8 +12355,62 @@ declare module "starhermit:scene" {
      * It need not be in the scene graph. */
     camera: Camera | null;
     /** `type` (since API_MINOR 23): `PCFShadowMap` (the default) or
-     * `BasicShadowMap` (see `LightShadow`). */
-    readonly shadowMap: { enabled: boolean; type: number };
+     * `BasicShadowMap` (see `LightShadow`). `autoUpdate` and
+     * `needsUpdate` (since API_MINOR 40, three.js r185's; true and false):
+     * with `autoUpdate` false no map is drawn, every one kept, until
+     * `needsUpdate` is set true for a frame. */
+    readonly shadowMap: { enabled: boolean; type: number; autoUpdate?: boolean; needsUpdate?: boolean };
+    /** ENGINE EXTENSION, not three.js (since API_MINOR 40, after Solstice's
+     * deferred contact shadows; null, the default, for none): a short
+     * march from each pixel toward a directional light (`light`, or the
+     * first in the scene) through the scene's depth, `steps` (1–64,
+     * default 16) samples out to `length` world units (default 0.5): where
+     * a surface nearer the camera than a sample stands within `thickness`
+     * (default 0.1) past `bias` (default 0.01), the pixel's light is
+     * darkened by up to `intensity` (0–1, default 0.6), less the farther
+     * along. It draws as a pass over the scene's light, so it needs half-float
+     * color (otherwise it is left out with a note in Options), and darkens
+     * all of a pixel's light rather than the one light's: the small
+     * shadows where objects meet the ground that a shadow map's texels
+     * miss. Before API_MINOR 43 it is the post program and draws only
+     * while `renderer.post` is null; from API_MINOR 43 it runs just before
+     * `renderer.post` (which then reads the contact-shadowed light), so
+     * both draw. From API_MINOR 45 (`CONTACT_SHADOW_FIX_MINOR`) the march
+     * starts a pixel's footprint off the surface along its normal (from
+     * the depth), pixels facing away from the light are left alone (those
+     * nearly edge-on to it fade in), `thickness` and `bias` are measured
+     * along the view ray, and a surface counts only where it stands above
+     * the pixel's tangent plane by more than its footprint and `bias`, so
+     * a lit rounded surface never shadows itself; before, it could darken
+     * in hard straight-edged patches. From API_MINOR 46
+     * (`CONTACT_SHADOW_FACETS_MINOR`) normals come from the depth across
+     * half `length` (following a surface's folds and ledges, not the crease
+     * where something stands on it), so they turn smoothly from triangle to
+     * triangle, and a surface found in the march's way counts in
+     * proportion to how far it turns from the pixel's: none within 20°,
+     * fully past 30°. A smooth but coarsely tessellated surface (a
+     * heightfield) under a low sun no longer darkens triangle by triangle,
+     * while walls, rocks and other things standing on it still cast them. Other values are a RangeError as the frame syncs. */
+    contactShadows?: {
+      enabled?: boolean;
+      light?: DirectionalLight;
+      length?: number;
+      thickness?: number;
+      bias?: number;
+      intensity?: number;
+      steps?: number;
+      /** Since API_MINOR 49 (`CONTACT_SHADOW_FACE_ANGLE_MINOR`; ignored
+       * before): `[min, max]` in degrees, 0 <= min < max <= 90, default
+       * [20, 30]: a surface in the march's way casts in proportion to how
+       * far it turns from the pixel's, not within `min`, fully past `max`.
+       * A brush-raised heightfield whose small triangles turn more than
+       * 30° from their neighbours darkens them in dotted, straight-edged
+       * patches at the default; wider angles (e.g. [35, 50]) spare them
+       * at the default `bias`, while walls and rocks steeper than `max`
+       * still cast. The default (unset or [20, 30]) draws exactly as at
+       * API_MINOR 46. */
+      faceAngle?: [number, number];
+    } | null;
     /** Null (the default) for none. */
     bloom: BloomSettings | null;
     /** Null (the default) for none. */
@@ -7702,14 +12473,32 @@ declare module "starhermit:scene" {
      * target holds: decals added over many frames, drawing only the new
      * ones. */
     autoClear: boolean;
-    /** The area of the render target `render` and `clear` draw into, from
-     * its bottom left, in its pixels (three.js); `setRenderTarget` sets it
-     * to the target's `viewport`. A pass into an area clears and draws only
-     * there (the area also scissors), the rest of the target kept: icons
-     * rendered into the cells of one atlas target. The camera's aspect is
-     * the game's (three.js's `camera.aspect`); a perspective camera here
-     * takes the area's. A RangeError at `render` for an area that does not
-     * lie within the target. */
+    /** The area of the render target `render` and `clear` draw into: x, y
+     * from the target's bottom left, width, height, in its pixels (three.js
+     * r185, on every backend and at every API_MINOR since 8, 1.54 and
+     * 1.55 alike); `setRenderTarget` sets it to the target's `viewport`. It
+     * is for render-target passes only: the window's scene always draws
+     * over the whole window through `renderer.camera`, whatever this holds.
+     * A pass into an area clears and draws only there (the area also
+     * scissors; there is no `setScissor`), the rest of the target kept:
+     * icons rendered into the cells of one atlas target. The camera's
+     * aspect is the game's (three.js's `camera.aspect`); a perspective
+     * camera here takes the area's. A RangeError at `render` for an area
+     * that does not lie within the target.
+     *
+     * How the target shows what an area drew: a built-in map (`map`,
+     * `emissiveMap`, ...), a ShaderMaterial's `f.uv`/`s.uv` and
+     * `draw.image` show it upright as three.js does (three's uv (0, 0) at
+     * the bottom left of what viewport y 0 drew), and
+     * `readRenderTargetPixelsAsync` counts rows from the bottom. A
+     * ShaderMaterial's or hook's WGSL sampling at coordinates it computes
+     * itself counts v from the texture's first row, as for every texture
+     * (ShaderMaterial's "Texture coordinates are WGSL's"): a target's
+     * first row is the top of what was drawn, so an area at viewport (x,
+     * y, w, h) in a target `W` × `H` lies at u x/W to (x + w)/W and v
+     * (H − y − h)/H to (H − y)/H. three.js GLSL that computes v upward
+     * from the bottom (an atlas region at y/H) takes 1 − v there, as it
+     * does for images. */
     setViewport(x: number, y: number, width: number, height: number): void;
     setViewport(viewport: Vector4): void;
     getViewport(target: Vector4): Vector4;
@@ -7757,10 +12546,25 @@ declare module "starhermit:scene" {
      * objects' depth (a prepass without shadows: their vertex work again,
      * plus 12 bytes a pixel of the window); objects that sample it are not
      * in it. Half floats keep about a two-thousandth of the distance.
-     * Render-target passes read the last frame's; where the device cannot
-     * render half floats it stays 65504. Nearest filtering by default (one
-     * object a game; disposing it does nothing). */
+     * Since API_MINOR 43 (`SCENE_DEPTH_PRECISION_MINOR`) green holds the
+     * rest: red is the depth rounded to the nearest half float and red
+     * plus green the depth at full precision (about a four-millionth of
+     * it: 0.00002 at 70 units, where red alone steps 0.0625), so a
+     * waterline fade reads `let t = textureSampleLevel(...); t.r + t.g`.
+     * Keep nearest filtering: some GPUs (NVIDIA's) filter half floats at
+     * half precision, so `LinearFilter` interpolates no better than red;
+     * for a smooth depth, mix the nearest texels' sums in the shader
+     * (`mix(a, b, w)` of two reads, then `.r + .g`). Before 43 green is
+     * zero (red alone, as before). Same size and cost either way. Since
+     * API_MINOR 43 (`DECALS_MINOR`) blue is 1 on the surfaces of
+     * materials with `receiveDecals` false, 0 elsewhere. Render-target passes read the last frame's; where the device
+     * cannot render half floats it stays 65504. Nearest filtering by
+     * default (one object a game; disposing it does nothing). */
     readonly sceneDepth: Texture;
+    /** Since API_MINOR 43 (`SCENE_DEPTH_PRECISION_MINOR`; undefined
+     * before, where `sceneDepth` holds red alone): `"full"`, `sceneDepth`'s
+     * red plus green being the view depth at full precision. Read-only. */
+    readonly sceneDepthPrecision?: "full";
     /** Since API_MINOR 34 (`SCENE_COLOR_MINOR`; undefined before): the
      * scene's color as a texture for transparent custom materials
      * (refraction, depth fog, shorelines; three.js's transmission pass):
@@ -7782,6 +12586,226 @@ declare module "starhermit:scene" {
      * render half floats it stays transparent black. Linear filtering by
      * default (one object a game; disposing it does nothing). */
     readonly sceneColor: Texture | undefined;
+    /** Since API_MINOR 40 (three.js's): the size the scene draws at is
+     * `setSize`'s width and height (logical pixels; the window's by
+     * default) times `setPixelRatio`'s ratio (the window's physical pixels
+     * per logical pixel by default), as a share of the window's width,
+     * within 0.25 to 2: a ratio of 1 on a 2× display draws the scene at
+     * half the window's size. The player's render scale and adaptive
+     * resolution (Options › Graphics) multiply it. The scene is then
+     * brought to the window's size: upscaled by `antialias: "taa"`,
+     * resampled linearly by the other modes (bringing the post effects'
+     * buffers along). Before API_MINOR 40 `setPixelRatio` and `setSize`
+     * do nothing, the scene draws at the window's size and the getters,
+     * `setDrawingBufferSize` and `resetHistory` are undefined. A
+     * RangeError for a value that is not a positive finite number. */
+    setPixelRatio(value: number): void;
+    getPixelRatio(): number;
+    setSize(width: number, height: number, updateStyle?: boolean): void;
+    getSize(target: Vector2): Vector2;
+    /** `setSize(width, height)` and `setPixelRatio(pixelRatio)` at once. */
+    setDrawingBufferSize(width: number, height: number, pixelRatio: number): void;
+    /** `getSize` times `getPixelRatio`, rounded down. */
+    getDrawingBufferSize(target: Vector2): Vector2;
+    /** Since API_MINOR 40 (an engine extension; undefined before): the
+     * scene's motion as a texture for custom materials, as `sceneDepth`
+     * and `sceneColor` are: red and green the offset in uv from each pixel
+     * to where its surface was the frame before (previous minus current,
+     * rows from the top; zero where nothing opaque moved but the camera,
+     * whose motion the sky does not record), blue the reactive mask
+     * (transparent and particle coverage), alpha 1 where motion was drawn;
+     * at the scene's size, half floats, nearest filtering. Asking for it
+     * turns the motion vectors on (the opaque objects' vertices again,
+     * plus 12 bytes a pixel of the scene); window frames write it after
+     * the scene, so materials read the last frame's (a post program reads
+     * this frame's with `scene_velocity`). Zero where the device cannot
+     * render half floats. */
+    readonly sceneVelocity: Texture;
+    /** Since API_MINOR 40, an engine extension: drops the temporal history
+     * at the next frame (a cut to another shot or a teleport, so nothing
+     * of the last view is blended in; a new `camera` does it too). */
+    resetHistory(): void;
+    /** Since API_MINOR 40 (`SCREEN_EFFECTS_MINOR`; undefined before):
+     * screen-space reflections, with three.js `SSRPass`'s settings, or
+     * null (the default). Each window frame traces, at half the scene's
+     * size, the view ray mirrored about each surface (its geometry normal,
+     * metalness and roughness factors, not its maps) through a min/max
+     * depth pyramid, takes the last frame's light where it hits (found
+     * through the motion vectors, which the effect turns on), accumulates
+     * it over frames and lays it over the scene before the post program,
+     * the temporal resolve and bloom. Misses (off screen, behind
+     * something, too far) keep the scene's own environment reflection.
+     * `opacity` (0..1, default 0.5), `maxDistance` (view units, default
+     * 180), `thickness` (how deep a surface is taken to be, view units,
+     * default 0.018), `distanceAttenuation` ((1 − distance / maxDistance)²,
+     * default true) and `fresnel` ((1 + cos) / 2 of the incident and
+     * reflected rays, default true) are three.js's; `maxRoughness` (the
+     * roughest surface that reflects, 0..1, default 0.5; reflections fade
+     * out toward it) and `steps` (1..128, default 48) the engine's.
+     * Objects with `noAO` true take no part (they neither reflect nor are
+     * reflected). It needs half-float color: off otherwise, noted in
+     * Options, and over the effect budget it goes after `ssgi`. */
+    ssr: SSRSettings | null;
+    /** Since API_MINOR 40 (`SCREEN_EFFECTS_MINOR`; undefined before):
+     * screen-space global illumination, or null (the default). The
+     * engine's (three.js's `SSGINode` names its settings): a probe at the
+     * centre of each 16 × 16 pixel tile traces sixteen rays over its
+     * hemisphere through the depth pyramid into the last frame's light,
+     * projected to L1 spherical harmonics, blended with like neighbours,
+     * interpolated per pixel along its normal, weighted by the ambient
+     * occlusion and accumulated over frames; the light found is added by
+     * each pixel's own color (an albedo the post buffers keep none of) less
+     * metalness. Misses keep the scene's own ambient and environment
+     * light. `giIntensity` (0..16, default 1), `radius` (how far rays
+     * reach, view units, default 5), `thickness` (view units, default
+     * 0.5), `stepCount` (1..128, default 24), `aoIntensity` (the ambient
+     * occlusion's share, 0..1, default 1) and `useTemporalFiltering`
+     * (default true). It runs at the High and Ultra quality tiers' levels
+     * only, needs half-float color (off otherwise, noted in Options) and
+     * is the first effect left out over the effect budget. */
+    ssgi: SSGISettings | null;
+    /** Since API_MINOR 40 (`SCREEN_EFFECTS_MINOR`; undefined before):
+     * exposure settings. `auto` (null by default) meters each frame's log
+     * luminance (weighted toward the centre) and brings its average to
+     * middle grey before tone mapping (with `toneMappingExposure` on top),
+     * easing toward it at `speed` (per second toward brighter, default 2)
+     * and `speedDown` (toward darker, default 0.46 × speed) within
+     * `minEv..maxEv` (EV100 of the average, −17..15, defaults −4 and 15),
+     * times 2^`compensation` (EV, default 0). With `night` ({ minEv,
+     * maxEv }) the limits move toward the night's as `daylight` falls (a
+     * number 0..1, or an object with a `daylight`, such as
+     * starhermit:sky's `SkyAtmosphere`, read each frame), so night stays
+     * dark. `hold` (default false) keeps the exposure as it is and leaves
+     * the frame unmetered, for a lightning flash. Where half floats do not
+     * render it meters and scales the tone-mapped image (within 1/8..8;
+     * noted in Options). */
+    readonly exposure: { auto: AutoExposureSettings | null; hold: boolean };
+    /** Since API_MINOR 40 (`SCREEN_EFFECTS_MINOR`; undefined before):
+     * contrast-adaptive sharpening of the shown image (0..1, default 0:
+     * none), after the output and any anti-aliasing, clamped to each
+     * pixel's neighbours so it leaves no halo. */
+    sharpen: number;
+    /** Since API_MINOR 40 (`SCREEN_EFFECTS_MINOR`; undefined before):
+     * three.js `FilmPass`'s grain over the shown image (`intensity` 0..1,
+     * default 0.5; `grayscale` default false), or null (the default). */
+    film: { intensity?: number; grayscale?: boolean } | null;
+    /** Since API_MINOR 42 (`LOOK_ASSETS_MINOR`; an engine extension where
+     * three.js adds the pass to its `EffectComposer` after `OutputPass`):
+     * a `LUTPass` whose table colour-grades the shown image, or null (the
+     * default). It runs in the composite after the output (tone mapping,
+     * exposure, sRGB) and any display-space grade, before FXAA/SMAA and the
+     * finish, in window frames; it brings the post buffers along (8-bit
+     * ones too). The pass's `lut`, `intensity` and `enabled` are read each
+     * frame; its table is read again after `needsUpdate`. */
+    lut?: LUTPass | null;
+    /** Since API_MINOR 43 (`COLOR_LUT_MINOR`; undefined before; an engine
+     * extension, three.js r185 has none): a game's colour-grading table
+     * (`ColorLut`) that replaces `toneMapping`, or null (the default). In
+     * window frames' composite it takes the scene's linear HDR light after
+     * the linear-space grade (vignette, flash), automatic exposure and
+     * bloom, where tone mapping would run, and looks it up: the result is
+     * linear light, which the output encoding follows (sRGB, or linear
+     * with `LinearSRGBColorSpace`), then any display-space grade, `lut`
+     * (LUTPass), FXAA/SMAA, the game's post passes after the output,
+     * sharpening and grain. Game post passes before the output see the
+     * light before it. While it is set `toneMapping` is not applied. At
+     * API_MINOR 43 `toneMappingExposure` is not applied either (bake
+     * exposure into the table); since API_MINOR 44 (`LUT_EXPOSURE_MINOR`,
+     * as three.js r185's tone mapping multiplies it before a LUTPass after
+     * `OutputPass`) the light is multiplied by `toneMappingExposure` before
+     * the lookup unless `toneMapping` is `NoToneMapping` (r185 applies no
+     * exposure without tone mapping), so a fade needs no new table. It brings the post buffers along; a device without
+     * half-float color leaves it out and tone maps as `toneMapping` says
+     * (with a note). Its fields are read each frame. */
+    colorLut?: ColorLut | null;
+    /** Since API_MINOR 44 (`LENS_EFFECTS_MINOR`; undefined before; an
+     * engine extension with three.js r185 `BokehPass`'s settings): the
+     * depth of field (`BokehSettings`), or null (the default). Disc bokeh
+     * over the linear light before the output, in window frames: after the
+     * temporal resolve, the underwater light and the game's post passes
+     * before the output, before automatic exposure, bloom and the
+     * composite. It brings the post buffers and the scene-depth prepass
+     * along (opaque surfaces' depth: transparent ones, water among them,
+     * take the depth behind them); a device without half-float color
+     * leaves it out (with a note). Its fields are read each frame. */
+    bokeh?: BokehSettings | null;
+    /** Since API_MINOR 44 (`LENS_EFFECTS_MINOR`; undefined before; an
+     * engine extension): the lens after the output (`LensSettings`: barrel
+     * distortion and chromatic aberration), or null (the default). It runs
+     * on the shown image after any anti-aliasing and the game's post passes
+     * after the output, before `sharpen` and `film`. */
+    lens?: LensSettings | null;
+    /** Since API_MINOR 44 (`LENS_EFFECTS_MINOR`; undefined before; an
+     * engine extension): sensor noise over the shown image, as `film`'s
+     * grain is applied (after the output, in the lens's step): a number
+     * (the intensity) or `SensorNoiseSettings`, or null (the default). */
+    sensorNoise?: SensorNoiseSettings | number | null;
+    /** Since API_MINOR 44 (`UNDERWATER_MINOR`; undefined before; an engine
+     * extension): the scene seen from under a water surface
+     * (`UnderwaterSettings`), or null (the default). Each frame, where a
+     * view ray starts under the surface (at the near plane), the light
+     * behind it is dimmed per channel along its way under water (red
+     * first) up to where it leaves the water through the surface, meets
+     * an opaque surface or reaches `reach` (then all the way on), and the
+     * light the water scatters toward the eye is added: the sun's (light
+     * shafts, focused into caustics by the surface's waves), the sky's,
+     * and motes. A ray that starts above the surface is left to the water's
+     * own shading (starhermit:water draws its surfaces' underside through
+     * Snell's window). Linear light, at the scene's size before temporal
+     * anti-aliasing (which settles the march's jitter). It brings the post
+     * buffers and the scene-depth prepass along; a device without
+     * half-float color leaves it out (with a note). With `water` (or a
+     * level without a heightfield) the camera well above the surface sends
+     * nothing: off costs nothing. Its fields are read each frame. */
+    underwater?: UnderwaterSettings | null;
+    /** Since API_MINOR 45 (`LOD_BUDGET_MINOR`; undefined before; an engine
+     * extension): the `LodBudget` choosing its members' levels each frame
+     * for `renderer.camera`, or null (the default: every LOD and
+     * InstancedMesh by its distances). Anything else is a TypeError;
+     * replacing it gives the old budget's members back their own levels. */
+    lodBudget?: LodBudget | null;
+    /** Since API_MINOR 46 (`MOTION_BLUR_MINOR`; undefined before; an engine
+     * extension): per-object, velocity-based motion blur
+     * (`MotionBlurSettings`), or null (the default). Its fields are read
+     * each frame. */
+    motionBlur?: MotionBlurSettings | null;
+    /** Since API_MINOR 48 (`SUBSURFACE_MINOR`; undefined before; an engine
+     * extension): subsurface scattering's screen-space pass
+     * (`SubsurfaceSettings`), or null (the default: the graphics level's
+     * choice). The pass draws the subsurface materials in view again after
+     * the scene-depth prepass (their diffuse light alone, and their base
+     * colour's share after the scattering), then gathers each pixel's
+     * light over a disc of its profile's importance samples, weighed by
+     * the profile at their world distance (depth included), into the
+     * scene before ambient occlusion, bloom, temporal anti-aliasing and
+     * the upscalers (motion vectors are unchanged). It runs in window
+     * frames with half-float post buffers on Vulkan, Direct3D 12, Metal
+     * and the browser's WebGPU (OpenGL ES takes the pre-integrated profile),
+     * on the ray-traced tier too (its draws reading the traced shadows,
+     * transmission's thickness from rays through the mesh), and within the
+     * effect budget and the game's image budget (else left out with a
+     * note). Its fields are read each frame. Since API_MINOR 51
+     * (`SUBSURFACE_WATER_COVER_MINOR`) the pixels a water surface covers
+     * (a `WaterMaterial`, a `distortion` ShaderMaterial, blended or writing
+     * no depth) are left out of the gather, as screen-space reflections
+     * leave them out: the water's own shading shows what is under it. */
+    subsurface?: SubsurfaceSettings | null;
+    /** Since API_MINOR 47 (`MOTION_BLUR_ACTIVE_MINOR`; undefined before):
+     * whether `motionBlur` draws: it is set with an intensity above 0, the
+     * player lets games blur motion (`engine.preferences().motionBlur`:
+     * Options › Graphics › Motion blur on, Reduce motion off, and no
+     * check's `--no-motion-blur`) and the device renders half-float color.
+     * Read it each frame (it changes when the player's choices do, a
+     * `preferences` event) to make up for a blur the player turned off. */
+    readonly motionBlurActive?: boolean;
+    /** Since API_MINOR 40 (`SCREEN_EFFECTS_MINOR`; undefined before):
+     * specular anti-aliasing in the lit materials (default false, so their
+     * look stays three.js's): each pixel's squared roughness widened by the
+     * shading normal's variance across it (Toksvig, Kaplanyan et al.), so
+     * fine normal-mapped relief stops sparkling. `true`, or `{ variance,
+     * limit }` (the variance's scale 0..4, default 1; the most the squared
+     * roughness grows, 0..1, default 0.18). Reads back as a boolean. */
+    specularAntialiasing: boolean | { variance?: number; limit?: number };
     /** Since API_MINOR 9: the frame this call makes, as the PNG bytes of a
      * screenshot (a photo mode): the scene, and with `ui: true` the game's
      * 2D overlay (`starhermit:draw`, `starhermit:ui`) over it, as drawn,
@@ -7854,6 +12878,45 @@ declare module "starhermit:scene" {
       activeCubeFaceIndex?: number,
       textureIndex?: number,
     ): Promise<Uint8Array | Uint16Array | Float32Array>;
+    /** Since API_MINOR 46 (`COMPILE_ASYNC_MINOR`; undefined before):
+     * three.js r185's `compileAsync`, for render-target passes. The graph
+     * under `scene` is synced as `render` syncs it, and the pipelines a
+     * pass of it through `camera` into `target` (a RenderTarget; else the
+     * renderer's current render target, a third argument that is an
+     * Object3D being three.js's target scene) would draw with are made,
+     * for every object in it whether the camera sees it or not, cleared
+     * or not as `autoClear` says; nothing is drawn. The promise resolves
+     * with `scene` once they are made: Vulkan makes them on a background
+     * thread and WebGPU with `createRenderPipelineAsync` (frames keep
+     * coming meanwhile, and the first `render` into the target then makes
+     * none); Direct3D 12 from API_MINOR 55 (`PIPELINES_OFF_FRAME_MINOR`)
+     * compiles the pass's programs' stages first and makes its pipelines
+     * on background threads; Metal, OpenGL ES and Direct3D 12
+     * before 55 make them as the pass draws, as before, and it resolves
+     * within two frames, as it does without a GPU. From 55 a pass of the
+     * scene into the target drawn once it has resolved is whole, with
+     * `target.asyncPipelines` too (objects and materials added meanwhile
+     * take another call). It settles in a frame at least two after the call, so when
+     * depends on how long the GPU's driver takes, not on the frames alone.
+     * Without a render target (the window's passes) it resolves at once
+     * before API_MINOR 55; from 55 in browsers and on Direct3D 12 it makes
+     * the pipelines the window's passes draw `scene`'s objects with (in the
+     * scene yet or not; with the lights, shadows and effects of the next
+     * frame the window draws, or as they are set where it draws no scene,
+     * a loading screen's), and those of the passes a `SkyAtmosphere`
+     * or a `VolumeEffects` under it draws into its own targets, and
+     * resolves once they are made (elsewhere within two frames). The
+     * ray-traced tier's pipelines, and Direct3D 12's post steps', are made
+     * as the window draws; on the browsers' WebGL 2 fallback the built-in
+     * programs and the game's material programs are linked, and the post
+     * steps' as the window first draws them (its frame held meanwhile).
+     * From 55 a compile asked while meshes or images wait to upload (past
+     * a frame's bound) waits for them. A backend answers once it makes
+     * nothing more: compiles made together resolve together. A TypeError for an object that is not
+     * an Object3D or a camera that is not a Camera; a RangeError past 16
+     * compiles waiting at once (from 55, 22, the engine modules' passes
+     * among them). */
+    compileAsync?(scene: Object3D, camera: Camera, target?: RenderTarget | Object3D | null): Promise<Object3D>;
   }
   export const renderer: Renderer;
 
@@ -7935,11 +12998,19 @@ declare module "starhermit:scene" {
 // (`fromBytes`, `fromVdb`) and `volumePresets` as 1.38 documented them, the
 // same values, errors, GPU work and fuel.
 declare module "starhermit:volume" {
-  import type { Camera, ColorInput, Color, Data3DTexture, Fog, FogExp2, Group, Mesh, Object3D, RenderTarget, ShaderMaterial, Vector3, Vector4, VolumeLayer, WebGL3DRenderTarget } from "starhermit:scene";
+  import type { BufferGeometry, Camera, ColorInput, Color, Data3DTexture, Fog, FogExp2, Group, Material, Mesh, MeshStandardMaterial, Object3D, RenderTarget, ShaderMaterial, Vector2, Vector3, Vector4, VolumeLayer, WebGL3DRenderTarget } from "starhermit:scene";
 
   export type VolumeShape = "plume" | "fireball" | "billow" | "flame" | "cumulus" | "slab" | "grid";
   export type VolumePresetName = "smoke" | "explosion" | "dust" | "fire" | "cloud" | "fogBank";
-  export type VolumeMultipleScattering = "off" | "diffusion" | "two-sided" | "octaves" | "neural";
+  /** `"multi-scale"` since API_MINOR 48 (`VOLUME_OPENVDB_48_MINOR`): with frame lighting, the scattered light of
+   * the sun from the world grid's mips toward it (points and spots: the diffusion approximation; since API_MINOR 49,
+   * `VOLUME_49_MINOR`, theirs too, toward each light as far as it, for grey media) (Kallweit et al. 2017, "Deep
+   * Scattering", 4.2), the direct light still the shadow march; elsewhere the diffusion approximation. From 48
+   * `"neural"` too is frame lighting's alone (its inputs from the world grid's mips); 'volume' lighting gives both
+   * the diffusion approximation. */
+  export type VolumeMultipleScattering = "off" | "diffusion" | "two-sided" | "octaves" | "neural" | "multi-scale";
+  /** Since API_MINOR 48: how distant mip levels are filtered. */
+  export type VolumeMipmapFilter = "box" | "gaussian";
   export type VolumePhase = "isotropic" | "henyey-greenstein" | "dual-lobe" | "lorenz-mie" | "lorenz-mie-rgb";
   export type VolumeEmissionSpectrum = "approximate" | "planck" | "soot";
   export type VolumeAngstromExponent = "cloud" | "dust" | "smoke" | "air";
@@ -7951,6 +13022,8 @@ declare module "starhermit:volume" {
     /** Bitmask from volumeLights (default all). */
     lights?: number;
     neuralStrength?: number;
+    /** Since API_MINOR 48: mip levels `"multi-scale"` reads toward a light, 1..6 (default 6). */
+    multiScaleLevels?: number;
     scatteringOctaves?: number;
     scatteringOctaveExtinction?: number;
     scatteringOctaveContribution?: number;
@@ -7976,6 +13049,22 @@ declare module "starhermit:volume" {
     emissionProbe?: boolean;
     emissionProbeIntensity?: number;
     emissionProbeDistance?: number;
+    /** Since API_MINOR 56 (`VOLUME_PROBE_HEAT_MINOR`): the emission probe's heat 0.. (1 is `temperature`'s top) in
+     * place of the grid's mean heat, which a procedural field on a 1 x 1 x 1 grid does not have; null (default) the
+     * grid's. Set it each frame as the effect cools. */
+    emissionProbeHeat?: number | null;
+    /** Since API_MINOR 56 (`VOLUME_FIELD_MEDIUM_MINOR`): WGSL of the effect's own field in place of its shape's
+     * (see `VolumeEffect.field`); null (default) the shape's. */
+    field?: string | null;
+    /** Since API_MINOR 56: the albedo a `vfx_field4` field mixes toward by its third value (default `albedo`). */
+    albedoB?: ColorInput;
+    /** Since API_MINOR 56: the colour of a `vfx_field4` field's self-light, its fourth value (default white). */
+    selfLightColor?: ColorInput;
+    /** Since API_MINOR 56 (`VOLUME_PUNCTUAL_EFFECT_MINOR`): the effect's own point and spot lights (see
+     * `VolumeEffect.punctual`). */
+    punctual?: readonly VolumePunctualLight[] | null;
+    /** Since API_MINOR 56: steps of each shadowed point/spot light's shadow march, 0..32 (null: `shadowSteps`). */
+    punctualShadowSteps?: number | null;
     /** Scalar density mask and separate emission grid. */
     maskGrid?: VolumeGrid | null;
     emissiveGrid?: VolumeGrid | null;
@@ -7988,6 +13077,10 @@ declare module "starhermit:volume" {
     volumeShadowResolution?: number;
     /** CPU mipmaps for distant grids; undefined follows Graphics. */
     mipmaps?: boolean;
+    /** Since API_MINOR 48: `"box"` (default, the 2 x 2 x 2 mean) or `"gaussian"` (sigma 2^i voxels at level i:
+     * less shimmer far away), the Gaussian levels made on the GPU a level a frame (at most three; box levels until
+     * each is made, and past them). */
+    mipmapFilter?: VolumeMipmapFilter;
   }
 
   export interface VolumeEffectOptions extends VolumeAdvancedOptions {
@@ -8033,6 +13126,23 @@ declare module "starhermit:volume" {
   }
   /** The presets, frozen: `{ ...volumePresets.smoke, density: 3 }`. */
   export const volumePresets: Readonly<Record<VolumePresetName, Readonly<Required<Omit<VolumeEffectOptions, "grid" | keyof VolumeAdvancedOptions>>>>>;
+  /** Since API_MINOR 48: measured media (mjurczyk/openvdb's frameMediumPresets: Pope & Fry, OPAC, Baran, Bond &
+   * Bergstrom, Dubovik et al., Kim et al.). */
+  export type VolumeMediumName = "cloud" | "fog" | "ice" | "soot" | "white-smoke" | "dark-smoke" | "haze" | "dust";
+  export interface VolumeMedium {
+    /** Linear albedo at 650, 550 and 450 nm. */
+    readonly albedo: readonly [number, number, number];
+    readonly angstromExponent: number;
+    readonly phase: VolumePhase;
+    /** g at 550 nm, and the exponent of g at 450 and 650 nm. */
+    readonly phaseG: number;
+    readonly phaseGExponent: number;
+  }
+  /** Since API_MINOR 48. Extinction depends on the scene's scale, so it is not here. */
+  export const volumeMediumPresets: Readonly<Record<VolumeMediumName, VolumeMedium>>;
+  /** Since API_MINOR 48: a medium as effect options (albedo, extinctionScale [1, 1, 1], angstromExponent, phase,
+   * anisotropy, phaseGExponent, spectral: true) to spread into an effect's options; null for an unknown name. */
+  export function volumeMediumOptions(name: VolumeMediumName): VolumeEffectOptions | null;
 
   /** The exports of starhermit-volume-kernel's .wasm (`new WebAssembly.Instance(new WebAssembly.Module(files.readBytes("starhermit_volume_kernel.wasm")), {}).exports`). */
   export interface VolumeKernel {
@@ -8050,6 +13160,25 @@ declare module "starhermit:volume" {
     wvdb_color_brick(file: number, grid: number, lod: number): number;
     brick_data(brick: number): number; brick_data_len(brick: number): number; brick_info(brick: number): number; brick_destroy(brick: number): void;
     vdb_error(): number; vdb_error_len(): number;
+    /** Since API_MINOR 49, in starhermit_volume_kernel.wasm from engine 1.49: a `.vdb`'s vector grids (`vec3s`,
+     * `vec3d`, half-stored `vec3s`; a `staggered` grid's components read on their faces). 1 for a scalar grid, 3 for
+     * a vector grid, 0 otherwise. */
+    vdb_grid_channels?(file: number, grid: number): number;
+    /** The colour grid (`Cd`, `color`, `colour`, `albedo`, `basecolor`, else the first vector grid that is not a
+     * velocity) and the velocity grid (`vel`, `v`, `velocity`, else the first staggered grid); -1 for none. */
+    vdb_pick_color?(file: number): number; vdb_pick_velocity?(file: number): number;
+    /** A vector grid (an index, -1 the colour grid) as RGBA8 base-color texels (clamped to 0..1) sampled at
+     * `width × height × depth` texels on the box `vdb_brick(file, density, heat, ...)` covers; `brick_info` as
+     * `vdb_brick`'s (format 3). */
+    vdb_color_brick?(file: number, grid: number, density: number, heat: number, width: number, height: number, depth: number): number;
+    /** A vector grid (an index, -1 the colour grid, -2 the velocity grid) on that box as a vector field. */
+    vdb_vectors?(file: number, grid: number, density: number, heat: number, width: number, height: number, depth: number): number;
+    /** A three-channel WebVDB grid (an index, -1 the first) at a LOD (-1 the finest) as a vector field over its box. */
+    wvdb_vectors?(file: number, grid: number, lod: number): number;
+    /** A vector field: `vectors_info` 20 f64 (width, height, depth, the largest magnitude, the column-major unit box
+     * to world matrix), `vectors_values` f32 x, y, z a texel, `vectors_half` half-float x, y, z, 1 (an RGBA16F
+     * Data3DTexture); texel `i` at `(i + 0.5) / n` of the box, x fastest. */
+    vectors_info?(vectors: number): number; vectors_values?(vectors: number): number; vectors_half?(vectors: number): number; vectors_destroy?(vectors: number): void;
   }
   /** A dense (density, heat) volume as a linear RG16F Data3DTexture. */
   export class VolumeGrid {
@@ -8063,6 +13192,10 @@ declare module "starhermit:volume" {
     static fromWvdb(kernel: VolumeKernel, bytes: Uint8Array, lod?: number, density?: number, heat?: number, densityScale?: number): VolumeGrid;
     /** Shares the exact texture with this grid; disposing the instance does not dispose the source. */
     instance(): VolumeGrid;
+    /** Since API_MINOR 48: the mip levels filtered with a Gaussian (sigma 2^i voxels at level i), finest first,
+     * made on the GPU a level a call (at most three; box levels until each is made, and past them; box levels
+     * too when the game's render targets are full). */
+    gaussianMipLevels(): readonly VolumeGrid[];
     readonly texture: Data3DTexture;
     readonly width: number;
     readonly height: number;
@@ -8086,6 +13219,12 @@ declare module "starhermit:volume" {
   export class VolumeColorGrid {
     constructor(data: Uint8Array, width: number, height: number, depth: number, voxelSize?: readonly [number, number, number]);
     static fromWvdb(kernel: VolumeKernel, bytes: Uint8Array, grid?: number, lod?: number): VolumeColorGrid;
+    /** Since API_MINOR 49: a `.vdb`'s vector grid (`grid`: an index, or -1 its colour grid, `Cd` by name) as base
+     * colour (clamped to 0..1) on the box and at the size `VolumeGrid.fromVdb(kernel, bytes, maxSide)` gives its
+     * density (`maxSide` default 128), so the two line up: `{ shape: "grid", grid, baseColorGrid }` colours the fog
+     * by `Cd`. Needs starhermit_volume_kernel.wasm from engine 1.49 (an older kernel is a TypeError naming the
+     * rebuild); an Error with the kernel's message for a file without one. */
+    static fromVdb(kernel: VolumeKernel, bytes: Uint8Array, maxSide?: number, grid?: number): VolumeColorGrid;
     instance(): VolumeColorGrid;
     readonly texture: Data3DTexture;
     readonly width: number;
@@ -8176,6 +13315,11 @@ declare module "starhermit:volume" {
     readonly cosOuter: number;
     readonly cosInner: number;
     readonly spot: boolean;
+    /** Since API_MINOR 56 (`VOLUME_PUNCTUAL_EFFECT_MINOR`): false lights without a shadow march: the box march
+     * takes one tap of the density halfway along `shadowLength` for the light's transmittance, frame lighting no
+     * shadow map. Undefined or true: shadowed, as before. `VolumeEffects`' scene lights take it from
+     * `light.userData.volumeShadow === false`. */
+    readonly shadow?: boolean;
   }
   /** The light an effect is shaded with (linear colours times intensity; the sun direction points toward the sun). */
   export interface VolumeLighting {
@@ -8187,6 +13331,10 @@ declare module "starhermit:volume" {
     environmentUnshadowed?: Color;
     /** At most four point/spot lights. */
     punctual?: readonly VolumePunctualLight[];
+    /** Since API_MINOR 56 (`VOLUME_PUNCTUAL_EFFECT_MINOR`): 1..4 keeps the point/spot light programs (the box
+     * march's and the froxels') whether lights come or go, and lights an effect with at most this many; 0 or
+     * undefined: as before. `VolumeEffects.update` writes its `maxPunctual` here. RangeError outside 0..4. */
+    maxPunctual?: number;
     ambientSkyColor?: Color;
     ambientGroundColor?: Color;
     hemisphereSkyColor?: Color;
@@ -8196,6 +13344,12 @@ declare module "starhermit:volume" {
   /** One effect from a preset or options (overrides on top). TypeError for an unknown preset or shape, or a "grid" without a VolumeGrid. */
   export class VolumeEffect extends Mesh {
     constructor(options?: VolumeEffectOptions | VolumePresetName, overrides?: VolumeEffectOptions);
+    /** The game's (default true) since API_MINOR 55 (`VOLUME_VISIBLE_MINOR`): false leaves the effect, its emission
+     * probe and its shadow out of both lighting modes (its time goes on). Whether it has anything to draw is
+     * `alive` (and `VolumeEffects.ready`): the engine hides a dead or frame-lit effect's box by its
+     * `volumeMaterial.visible`. Before, `update` wrote it each frame (alive and the noise baked; false with frame
+     * lighting), so `visible = false` lasted until the next `update`: set it after `update`, or hide the group. */
+    visible: boolean;
     readonly shape: VolumeShape;
     readonly grid: VolumeGrid | null;
     readonly volumeMaterial: ShaderMaterial;
@@ -8210,6 +13364,10 @@ declare module "starhermit:volume" {
     life: number; loop: boolean; opacity: number; seed: number;
     multipleScattering: VolumeMultipleScattering | null;
     neuralStrength: number | null;
+    /** Since API_MINOR 48 (null: 6). */
+    multiScaleLevels: number | null;
+    /** Since API_MINOR 48. */
+    mipmapFilter: VolumeMipmapFilter;
     scatteringOctaves: number | null;
     scatteringOctaveExtinction: number | null;
     scatteringOctaveContribution: number | null;
@@ -8230,6 +13388,10 @@ declare module "starhermit:volume" {
     emissionProbe: boolean;
     emissionProbeIntensity: number;
     emissionProbeDistance: number;
+    /** Since API_MINOR 56 (`VOLUME_PROBE_HEAT_MINOR`): the emission probe's heat (0..; 1 is `temperatureMax`) in place
+     * of the grid's mean heat; null (default) the grid's. Its colour and intensity follow it as they follow the mean.
+     * RangeError at `update` for a negative or non-finite value. */
+    emissionProbeHeat: number | null;
     mipmaps: boolean | null;
     castShadows: boolean | null;
     volumeShadowResolution: number;
@@ -8238,6 +13400,42 @@ declare module "starhermit:volume" {
     baseColorGrid: VolumeColorGrid | null;
     emissiveScale: number | null;
     lights: number;
+    /** Since API_MINOR 56 (`VOLUME_FIELD_MEDIUM_MINOR`): the WGSL of the effect's own field (`field` option,
+     * `setField`), or null for its shape's. `p` is the point in the box's 0..1 (y up). It declares one of
+     *
+     * - `fn vfx_field(p: vec3f) -> vec2f`: density and heat 0..1, as the shapes;
+     * - `fn vfx_field_lod(p: vec3f, lod: f32) -> vec2f` (`VOLUME_FIELD_LOD_MINOR`): the same at a level of detail,
+     *   `lod` 0 at the view ray's steps and 1 along shadow and light rays (the sun's, the environment's, point and
+     *   spot lights', the sky's tap), so it can leave out its fine octaves and domain warps there;
+     * - `fn vfx_field4(p: vec3f, lod: f32) -> vec4f`: density, heat, then the medium (at `lod` 1 only `xy` is
+     *   read): `z` 0..1 mixes the albedo toward `albedoB` (`albedo = mix(albedo, albedoB, z)`: soot inside a
+     *   soil-coloured cloud), `w` (≥ 0) a self-light added to the scattered light (`scatter += albedo * w *
+     *   selfLightColor`: fire lighting its own smoke).
+     *
+     * A field may also declare `vfx_field` beside `vfx_field_lod` or `vfx_field4`: shadow and light rays then take
+     * it in their place (a cheaper field). The field reads `uniforms.*` (the effect's and any the game adds to
+     * `volumeMaterial.uniforms`) and `vfx_noise(q)` (the shared 64³ noise: r Perlin–Worley, g, b, a Worley fBm at
+     * 4, 8, 16 cells, tiling at 1); game programs declare no module-scope variables. It is evaluated once a view
+     * step (`VOLUME_FIELD_ONCE_MINOR`; 1.55 evaluated it for the density and again for the heat) and kept when the
+     * light program changes. Frame lighting stamps it (once a texel, at `lod` 0), the medium into its world grid's
+     * albedo and the self-light into its emission; a field effect's stamp follows its time as a shape's does. A
+     * field that does not compile shows in `shaderError`. */
+    readonly field: string | null;
+    /** Since API_MINOR 56: replaces the effect's field (null: its shape's), made at the next `update`. TypeError
+     * for text declaring none of `vfx_field`, `vfx_field_lod` and `vfx_field4`. */
+    setField(field: string | null): void;
+    /** Since API_MINOR 56: the albedo a `vfx_field4` field mixes toward (linear; default the `albedo` option). */
+    readonly albedoB: Color;
+    /** Since API_MINOR 56: the colour (linear, times intensity) of a `vfx_field4` field's self-light (default white). */
+    readonly selfLightColor: Color;
+    /** Since API_MINOR 56 (`VOLUME_PUNCTUAL_EFFECT_MINOR`): the effect's own point and spot lights in place of its
+     * lighting's (its group's, gathered from the scene or set by the game), e.g. the one or two flashes nearest a
+     * burst; null (default) the lighting's. Filtered by `lights` and at most four, or the lighting's `maxPunctual`.
+     * Volume (box) lighting only: frame lighting's froxels take the group's lights. */
+    punctual: readonly VolumePunctualLight[] | null;
+    /** Since API_MINOR 56: steps of each shadowed point/spot light's shadow march, 0..32, scaled by Graphics as
+     * `shadowSteps` (0: no shadow march at all); null (default) `shadowSteps`'. RangeError at `update` otherwise. */
+    punctualShadowSteps: number | null;
     /** Alias of `albedo`, matching FrameVolume's baseColor. */
     readonly baseColor: Color;
     phaseG: number;
@@ -8321,6 +13519,9 @@ declare module "starhermit:volume" {
     fadeRadius: number;
     /** Follows Graphics unless followGraphics is false. */
     jitter: boolean;
+    /** Since API_MINOR 48: mip levels `"multi-scale"` reads toward a light (1..6, default 6; an effect's
+     * `multiScaleLevels` wins). */
+    multiScaleLevels: number;
   }
   export interface VolumeShadowMapState {
     readonly atlas: RenderTarget;
@@ -8351,6 +13552,11 @@ declare module "starhermit:volume" {
     readonly shadowMaps: VolumeShadowMapState;
     readonly emissionGrid: VolumeEmissionGridState;
     readonly depth: number;
+    /** Since API_MINOR 48: the froxel slices' view depths this frame (the visible part of the volumes, within
+     * near and far). */
+    readonly froxelRange: Vector2;
+    /** Since API_MINOR 48: world-grid slices stamped by the last render (0 when nothing it holds changed). */
+    readonly gridSlicesLast: number;
     /** Follow Options → Graphics each frame (default true); false keeps custom settings. */
     followGraphics: boolean;
     /** Null follows Options → Graphics. */
@@ -8382,6 +13588,12 @@ declare module "starhermit:volume" {
     sceneFog: boolean;
     /** Noise slices baked a frame until ready (16). */
     bakeSlices: number;
+    /** Since API_MINOR 56 (`VOLUME_PUNCTUAL_EFFECT_MINOR`): 1..4 declares that the group's effects may be lit by
+     * up to this many point/spot lights: their box march programs and frame lighting's froxel program keep the
+     * light code whether lights come or go (no program is made again mid-battle), and each effect takes at most
+     * this many lights. 0 (default): the programs follow whether any light is there, as before. `update` writes it
+     * to `lighting.maxPunctual`; RangeError outside 0..4. */
+    maxPunctual: number;
     /** The shared noise is baked; effects show from then on. */
     readonly ready: boolean;
     readonly shaderError: string | null;
@@ -8394,6 +13606,916 @@ declare module "starhermit:volume" {
     update(dt: number): void;
     dispose(): void;
   }
+
+  // -- Level sets and points as geometry (since API_MINOR 48, `VOLUME_GEOMETRY_48_MINOR`; absent before) ---------
+  // A level set grid's surface as a mesh (LevelSetMesh) or ray-traced in its box (LevelSetSurface), and point grids
+  // as round points (VolumePoints), from `.vdb` files (level set grids; point data grids, positions `P` and colors
+  // `Cd` in the `null`, `trnc`, `fxpt8/16` and `ufxpt8/16` codecs) and WebVDB files (level set grids; version 2's
+  // points grids). They need starhermit_volume_kernel.wasm built from engine 1.48 or later (an older kernel is a
+  // TypeError naming the rebuild). starhermit-volume's `vdb_brick bake` writes WebVDB version 2 from a `.vdb`.
+
+  /** The kernel exports the geometry calls (starhermit-volume-kernel from engine 1.48; a superset of
+   * VolumeKernel's). */
+  export interface VolumeGeometryKernel {
+    readonly memory: { readonly buffer: ArrayBuffer };
+    vdb_input(len: number): number; vdb_open(len: number): number; vdb_close(file: number): void;
+    wvdb_open(len: number): number; wvdb_open_lods(len: number, lods: number): number; wvdb_close(file: number): void;
+    wvdb_lod_count(file: number): number; wvdb_total_lod_count(file: number): number;
+    wvdb_lod_start(file: number, lod: number): number; wvdb_lod_end(file: number, lod: number): number;
+    wvdb_grid_count(file: number): number; wvdb_grid_name(file: number, grid: number): number; wvdb_grid_name_len(file: number, grid: number): number;
+    /** 0 fog volume, 1 level set, 2 unknown. */
+    wvdb_grid_class(file: number, grid: number): number;
+    wvdb_level_set(file: number, grid: number, lod: number): number;
+    wvdb_points_count(file: number): number; wvdb_points_name(file: number, grid: number): number; wvdb_points_name_len(file: number, grid: number): number;
+    wvdb_points(file: number, grid: number, lod: number): number;
+    vdb_level_set(file: number, grid: number, resolution: number): number;
+    vdb_points(file: number, grid: number, maxPoints: number): number;
+    field_create(width: number, height: number, depth: number, minX: number, minY: number, minZ: number, sizeX: number, sizeY: number, sizeZ: number, background: number): number;
+    field_info(field: number): number; field_values(field: number): number; field_half(field: number): number; field_destroy(field: number): void;
+    field_mesh(field: number, iso: number): number;
+    mesh_vertex_count(mesh: number): number; mesh_index_count(mesh: number): number;
+    mesh_positions(mesh: number): number; mesh_normals(mesh: number): number; mesh_indices(mesh: number): number; mesh_destroy(mesh: number): void;
+    points_count(points: number): number; points_positions(points: number): number; points_colors(points: number): number;
+    points_spacing(points: number): number; points_source_count(points: number): number; points_destroy(points: number): void;
+    vdb_error(): number; vdb_error_len(): number;
+  }
+  /** A level set's signed distance (world units, negative inside, ±`background` past its narrow band) on
+   * `width × height × depth` texels over the box `min`..`min + size` (texel centres at `min + (i + 0.5) / n × size`,
+   * WebVDB's placement). Since API_MINOR 48. */
+  export class VolumeLevelSet {
+    constructor(distances: Float32Array, width: number, height: number, depth: number, min: Vector3, size: Vector3, background: number, half?: Uint16Array | null);
+    readonly distances: Float32Array;
+    readonly width: number; readonly height: number; readonly depth: number;
+    readonly min: Vector3; readonly size: Vector3;
+    /** The narrow band's half width. */
+    readonly background: number;
+    /** A WebVDB level set grid (index, name, or -1 the first) at a LOD (-1 the finest the bytes hold; a prefix of
+     * the file holding the first LODs is enough). */
+    static fromWvdb(kernel: VolumeGeometryKernel, bytes: Uint8Array, grid?: number | string, lod?: number): VolumeLevelSet;
+    /** A `.vdb` level set grid (index, or -1 the first) sampled with `resolution` texels (2 to 2048, default 200) on
+     * its box's longest side; where the band is thinner than a texel, texels the surface crosses take the mean of
+     * 4³ samples, so the surface has no steps. */
+    static fromVdb(kernel: VolumeGeometryKernel, bytes: Uint8Array, grid?: number, resolution?: number): VolumeLevelSet;
+    /** The distances as a linear R16F Data3DTexture, made once (`dispose` frees it). */
+    readonly texture: Data3DTexture;
+    /** The `iso` surface (default 0) as an indexed geometry with outward normals, closed where the box cuts it
+     * (surface nets; at most 1,048,576 vertices, an Error past them: sample coarser). */
+    toGeometry(kernel: VolumeGeometryKernel, iso?: number): BufferGeometry;
+    dispose(): void;
+  }
+  /** A level set's surface as a mesh with any material (a grey MeshStandardMaterial by default): lit, shadowed and
+   * casting shadows as meshes are. Since API_MINOR 48. */
+  export class LevelSetMesh extends Mesh {
+    constructor(kernel: VolumeGeometryKernel, levelSet: VolumeLevelSet, material?: Material, iso?: number);
+    readonly kernel: VolumeGeometryKernel;
+    iso: number;
+    levelSet: VolumeLevelSet;
+    /** Builds the mesh again from another level set (a finer LOD). */
+    setLevelSet(levelSet: VolumeLevelSet): void;
+    dispose(): void;
+  }
+  export interface LevelSetSurfaceOptions {
+    /** Base color (default #cccccc). */
+    color?: ColorInput;
+    /** 0..1 (default 0.6). */
+    roughness?: number;
+    /** 0..1 (default 0). */
+    metalness?: number;
+    /** Light from every side, linear. Before API_MINOR 49 (default #404040) the surface had the scene's main and
+     * punctual lights and their shadows alone, not its ambient, hemisphere or environment light; from 49
+     * (`VOLUME_49_MINOR`) it is lit as a MeshStandardMaterial and this light is added to the scene's (default none). */
+    ambient?: ColorInput;
+    emissive?: ColorInput;
+    /** Sphere-tracing steps, 1 to 512 (default 160). */
+    steps?: number;
+  }
+  /** A level set's surface sphere-traced on the GPU inside its box (experimental): its R16F distance texture is the
+   * whole cost, a finer LOD swaps in with `setLevelSet`. It writes the depth and fog of the point it shows (its
+   * ShaderMaterial's `world` output, `FRAGMENT_DEPTH_MINOR`), so it occludes and is occluded where the surface is and
+   * volumes' marches (frame lighting included) end at it; drawn from the box's back faces, the camera may be inside
+   * the box. Since API_MINOR 48, when it casts no shadow (`castShadow` is false: the box would cast; LevelSetMesh
+   * does) and is lit by the main and punctual lights and `ambient` alone.
+   *
+   * From API_MINOR 49 (`VOLUME_49_MINOR`) `surfaceMaterial` is a MeshStandardMaterial whose hooks trace the surface
+   * (`shSurfaceDepth`, `FRAGMENT_DEPTH_PASSES_MINOR`): lit as that material is (every light and its shadows,
+   * ambient, hemisphere, light probes and the environment's image-based light), it casts its traced shadow (traced
+   * from the light to where the light leaves the solid, as three.js's maps draw a front-sided mesh's back faces: its
+   * lit side never shades itself; `castShadow` and `receiveShadow` true), draws its traced normals and depth in the normal prepass
+   * (ambient occlusion, screen-space reflections) and takes the camera's motion at its depth in motion vectors (a
+   * moving or deforming surface shows the camera's motion alone: no history rejection of its own). Each pass traces
+   * once a pixel of the box's faces, the shadow maps included. */
+  export class LevelSetSurface extends Mesh {
+    constructor(levelSet: VolumeLevelSet, options?: LevelSetSurfaceOptions);
+    levelSet: VolumeLevelSet;
+    /** A ShaderMaterial before API_MINOR 49, a MeshStandardMaterial from 49. */
+    readonly surfaceMaterial: ShaderMaterial | MeshStandardMaterial;
+    readonly color: Color;
+    roughness: number;
+    metalness: number;
+    readonly ambient: Color;
+    readonly emissive: Color;
+    /** Shows another level set (its texture is not disposed with the old one's). */
+    setLevelSet(levelSet: VolumeLevelSet): void;
+    dispose(): void;
+  }
+  /** Points in world space (3 numbers each) with optional colors (0..1). Since API_MINOR 48. */
+  export class VolumePointData {
+    constructor(positions: Float32Array, colors?: Float32Array | null, spacing?: number, sourceCount?: number);
+    readonly positions: Float32Array;
+    readonly colors: Float32Array | null;
+    /** The mean distance between these points (0 unknown). */
+    readonly spacing: number;
+    /** The source grid's points (more than `count` when thinned). */
+    readonly sourceCount: number;
+    readonly count: number;
+    /** A WebVDB version 2 points grid (index, name, or -1 the first): the points of LODs 0 to `lod` (-1 all the bytes
+     * hold); each LOD adds about 8 times the points before it. */
+    static fromWvdb(kernel: VolumeGeometryKernel, bytes: Uint8Array, grid?: number | string, lod?: number): VolumePointData;
+    /** A `.vdb` point data grid (index, or -1 the first), every n-th point past `maxPoints` (1 to 16,000,000,
+     * default 1,000,000). */
+    static fromVdb(kernel: VolumeGeometryKernel, bytes: Uint8Array, grid?: number, maxPoints?: number): VolumePointData;
+  }
+  export interface VolumePointsOptions {
+    /** World diameter of a point (default the points' spacing; 0.01 when unknown). */
+    size?: number;
+    /** The smallest diameter in pixels (default 1). */
+    minPixels?: number;
+    /** Multiplies the points' colors (default white). */
+    color?: ColorInput;
+  }
+  /** Points as round discs facing the view (unlit, as three.js points; no shadows), in meshes of at most 262,144
+   * points each (three vertices a point). Since API_MINOR 48. */
+  export class VolumePoints extends Group {
+    constructor(points: VolumePointData, options?: VolumePointsOptions);
+    readonly pointsMaterial: ShaderMaterial;
+    points: VolumePointData;
+    size: number;
+    minPixels: number;
+    readonly color: Color;
+    /** Shows other points (a finer LOD); with `keepSize` false the size becomes their spacing. */
+    setPoints(points: VolumePointData, keepSize?: boolean): void;
+    dispose(): void;
+  }
+  export interface VolumeWvdbGeometryOptions {
+    /** Level set grids as "surface" (LevelSetSurface, default), "mesh" (LevelSetMesh) or "fog" (none here: load
+     * them as density with VolumeWvdbLoader). In "surface" and "mesh" no fog is made for them. */
+    levelSets?: "surface" | "mesh" | "fog";
+    /** Points grids as "points" (default) or "none". */
+    points?: "points" | "none";
+    material?: Material;
+    surface?: LevelSetSurfaceOptions;
+    pointOptions?: VolumePointsOptions;
+    /** The finest LOD loaded (-1, the default, every LOD). */
+    maxLod?: number;
+  }
+  export interface VolumeWvdbGeometryProgress { lod: number; lods: number; done: boolean; bytesLoaded: number; bytesTotal: number }
+  /** A WebVDB file's level sets and points streamed coarse to fine into `group` (reading only the bytes each LOD
+   * needs): the coarse LOD shows first and each finer one replaces it. Fog grids are VolumeWvdbLoader's. Since
+   * API_MINOR 48. */
+  export class VolumeWvdbGeometryLoader {
+    constructor(kernel: VolumeGeometryKernel, options?: VolumeWvdbGeometryOptions);
+    readonly group: Group;
+    /** By grid name. */
+    readonly levelSets: ReadonlyMap<string, LevelSetMesh | LevelSetSurface>;
+    readonly points: ReadonlyMap<string, VolumePoints>;
+    readonly done: boolean;
+    /** Rejects with an AbortError after `cancel()`. */
+    load(path: string, onProgress?: (progress: VolumeWvdbGeometryProgress) => void): Promise<this>;
+    cancel(): void;
+    dispose(): void;
+  }
+}
+
+// -- The sky and the time of day (since API_MINOR 40, `SKY_MINOR`) -------------------
+// A physically based sky after Hillaire 2020 ("A Scalable and Production
+// Ready Sky and Atmosphere Rendering Technique"), the time of day and the
+// bodies beyond the air, ported from Solstice (MIT; licenses/LICENSE-solstice).
+// A game declaring an older minor that imports it gets a TypeError as the
+// module evaluates.
+//
+// `SkyAtmosphere` is a Mesh the game adds to the scene and updates once a
+// frame. Its transmittance and multiple-scattering tables are drawn once and
+// its sky-view table every frame, each by a fragment pass into a small render
+// target (the engine has no compute); the dome reads them. The sun (limb
+// darkened), the moon (its phase, seas, rayed craters, Lommel-Seeliger
+// reflectance with the opposition surge, and earthshine), three layers of
+// stars coloured by Planck's law that twinkle more near the horizon, and the
+// Milky Way at its galactic coordinates (baked once into a map of the
+// celestial sphere) shine through the air, which dims and reddens them low
+// down. Below the horizon the dome shows the horizon's light, so land and sea
+// far off meet the sky without a seam. Exposure stays tied to daylight: the
+// sky's light is the sun's times `intensity` by day, a moonlit or moonless
+// night is dark, and nothing brightens it.
+//
+// The sky drives, if asked: a DirectionalLight (the sun by day, the moon once
+// the sun is 10° down, its direction moved in steps of 0.05° so shadow maps are
+// not redrawn every frame, its colour the light through the air); the scene's
+// background (`background: true`: an equirectangular target drawn every frame
+// in the dome's place); and `scene.environment`, through `PMREMGenerator`
+// from a 64 × 32 equirectangular image of the clear sky read back
+// (`readRenderTargetPixelsAsync`) at most every `environmentInterval` seconds
+// or when the light has turned `environmentAngle` degrees (the game's own
+// environment is never replaced). Its aerial perspective is a fog hook:
+// `material.hooks = sky.aerialPerspective` (or `applyAerialPerspective(root)`)
+// fades distant surfaces into the air's light toward them, from a 64 × 16
+// table of the clear sky drawn as the scene's fog mixes it (display colour
+// when drawn straight, linear light under post effects).
+//
+// Tiers (`tier`), lowered to the device and never raised past the one asked
+// for (a note in Options → Graphics and a console warning say when it is
+// lowered): "full" (half-float
+// tables), "reduced" (where the device cannot render half floats: RGBA8 tables
+// holding c / (c + 0.05) a channel), "minimal" (Preetham's
+// analytic sky, three.js's `Sky`, with the sun, moon and stars but no Milky
+// Way and no tables) and "off" (nothing drawn; the time, the astronomy and the
+// light go on, and every call succeeds).
+//
+// The astronomy runs on the CPU and gives the same numbers on every runtime:
+// the sun from the day of the year, the hour (local solar time) and the
+// latitude; the moon trailing it by its age through the synodic month (its
+// real phase with a `year`); the stars by the sidereal time. Directions are
+// in the scene's space, +Y up, north along −Z and east along +X turned by
+// `north` about +Y.
+declare module "starhermit:sky" {
+  import type { Camera, Color, DirectionalLight, MaterialHooks, Mesh, Object3D, ShaderUniform, Vector3 } from "starhermit:scene";
+  export { Sky } from "starhermit:scene";
+
+  /** When: the day of the year (1 on January 1; fractions are fine), local
+   * solar time in hours (12 is noon), and optionally the year, which puts
+   * the moon at its real phase (without one its phases repeat every year,
+   * anchored to 2000's). */
+  export interface SkyTime {
+    day: number;
+    hours: number;
+    year?: number | null;
+  }
+  /** Where: degrees north of the equator (negative south), and the scene's
+   * turn of north about +Y in radians (0: north −Z, east +X). */
+  export interface SkyPlace {
+    latitude: number;
+    north?: number;
+  }
+  /** Unit directions toward the sun, the moon, the north celestial pole
+   * and the March equinox, and the moon's lit fraction and age (0 new,
+   * 0.5 full, of its month). */
+  export interface SkyPositions {
+    sun: Vector3;
+    moon: Vector3;
+    moonIllumination: number;
+    moonAge: number;
+    pole: Vector3;
+    equinox: Vector3;
+  }
+  /** The moon's age in days (0 to 29.53), as a fraction of its month, and
+   * its lit fraction. */
+  export interface MoonPhase {
+    age: number;
+    fraction: number;
+    illumination: number;
+  }
+  /** Where the sun, moon and stars are at `time` seen from `place` (into
+   * `target` when given). */
+  export function skyPositions(time: SkyTime, place: SkyPlace, target?: SkyPositions): SkyPositions;
+  export function sunDirection(time: SkyTime, place: SkyPlace, target?: Vector3): Vector3;
+  export function moonDirection(time: SkyTime, place: SkyPlace, target?: Vector3): Vector3;
+  export function moonPhase(time: SkyTime): MoonPhase;
+  /** The direction of a star at `rightAscension` and `declination`
+   * (radians) on the celestial sphere of `positions`. */
+  export function celestialDirection(positions: SkyPositions, rightAscension: number, declination: number, target?: Vector3): Vector3;
+  /** Moves `time` on by `hours`, into the next day and year (365 days, or
+   * the year's own with `year`). */
+  export function advanceSkyTime(time: SkyTime, hours: number): SkyTime;
+  /** `direction` at the nearest of the light's steps (0.05° of altitude
+   * and azimuth). */
+  export function steppedDirection(direction: Vector3, target?: Vector3): Vector3;
+
+  /** The air (Hillaire's Earth by default): kilometres, and coefficients
+   * per kilometre. Mie's anisotropy is within ±0.999. */
+  export interface SkyAtmosphereParameters {
+    /** 6360 */
+    groundRadius?: number;
+    /** 100 */
+    atmosphereHeight?: number;
+    /** (5.802e-3, 13.558e-3, 33.1e-3) */
+    rayleighScattering?: readonly [number, number, number];
+    /** 8 */
+    rayleighScaleHeight?: number;
+    /** 3.996e-3 */
+    mieScattering?: number;
+    /** 0.444e-3 */
+    mieAbsorption?: number;
+    /** 1.2 */
+    mieScaleHeight?: number;
+    /** 0.8 */
+    mieAnisotropy?: number;
+    /** (0.65e-3, 1.881e-3, 0.085e-3) */
+    ozoneAbsorption?: readonly [number, number, number];
+    /** 25 */
+    ozoneCenter?: number;
+    /** 15 */
+    ozoneWidth?: number;
+    /** 0.3 */
+    groundAlbedo?: number;
+  }
+  export type SkyTier = "full" | "reduced" | "minimal" | "off";
+  /** A stage of the sky's shading (clouds, weather): WGSL declaring
+   * `fn NAME(direction: vec3f, color: vec3f) -> vec3f`, run after the
+   * clear sky and its bodies in the dome, the background, the environment
+   * and the aerial table, with its own uniforms (names of its own; up to 6
+   * textures). The define `ATMO_DOME` is true in the dome alone (where
+   * `view_projection()` and `camera_position()` are the frame camera's). */
+  export interface SkyLayer {
+    name: string;
+    wgsl: string;
+    uniforms?: Record<string, ShaderUniform>;
+  }
+  /** The clear sky's shading for passes of one's own
+   * (`SkyAtmosphere.shading()`; starhermit:weather's clouds use it): WGSL
+   * giving `atmo_clear_sky(direction, false)` (the sky's radiance toward a
+   * direction, its intensity included), the transmittance table
+   * (`atmo_transmittance_texel(atmo_transmittance_uv(r, mu))`, r in km
+   * from the planet's centre), the sky-view mapping
+   * (`atmo_sky_view_uv`, `atmo_sky_view_direction`) and the light
+   * (`uniforms.light`: toward the sun or moon, its illuminance), with the
+   * uniforms (the sky's own objects, kept up to date by `update`; a tier
+   * change replaces them) and the defines it reads. */
+  export interface SkyShading {
+    wgsl: string;
+    uniforms: Record<string, ShaderUniform>;
+    defines: Record<string, boolean>;
+  }
+  export interface SkyAtmosphereOptions {
+    /** Degrees north (default 38). */
+    latitude?: number;
+    /** Radians (default 0). */
+    north?: number;
+    /** Day of the year (default 172). */
+    day?: number;
+    /** Local solar time (default 9). */
+    hours?: number;
+    /** Default null. */
+    year?: number | null;
+    /** Sky seconds per second of `update` (default 0). */
+    timeScale?: number;
+    atmosphere?: SkyAtmosphereParameters;
+    /** Multiplies the air's Mie haze, 0–100 (default 1). */
+    turbidity?: number;
+    /** The sky's light for a unit of sunlight (default 20). */
+    intensity?: number;
+    /** The driven light's intensity under a high sun (default 3). */
+    sunIntensity?: number;
+    /** Moonlight against sunlight (default 1/2500). */
+    moonlight?: number;
+    /** The stars and Milky Way (default 8) and the night's glow (default 1). */
+    starBrightness?: number;
+    nightBrightness?: number;
+    /** Since API_MINOR 48 (`PROCEDURAL_STARS_MINOR`; not read before): how
+     * much the stars twinkle, most low down (default 1, 0 to 2; 0 holds them
+     * still). From 1.48 the stars are points found per pixel, one to two
+     * pixels wide at any resolution, steady under temporal anti-aliasing,
+     * easing into a smooth glow where the resolution is too coarse for them. */
+    twinkle?: number;
+    /** Default true each. */
+    sunDisc?: boolean;
+    moon?: boolean;
+    milkyWay?: boolean;
+    /** The light to drive (default null). */
+    light?: DirectionalLight | null;
+    /** How far from its target the driven light stands (default 100). */
+    lightDistance?: number;
+    /** Draw into `scene.background` instead of as the dome (default false;
+     * `backgroundSize` 1024, 64 to 2048). Since API_MINOR 48
+     * (`PROCEDURAL_STARS_MINOR`) the dome still draws the view over it, so
+     * the sun, moon and stars stay crisp; the map, as coarse as its size,
+     * serves what reads `scene.background`. */
+    background?: boolean;
+    backgroundSize?: number;
+    /** Keep `scene.environment` up to date (default true), at most every
+     * `environmentInterval` seconds of `update` (2) or when the light has
+     * turned `environmentAngle` degrees (2). */
+    environment?: boolean;
+    environmentInterval?: number;
+    environmentAngle?: number;
+    /** The aerial perspective's extinction per world unit (default 0.0011)
+     * and its strength (0–1, default 1). */
+    haze?: number;
+    hazeStrength?: number;
+    /** The colour the aerial perspective's fog mixes in (default "auto":
+     * each pass's own, display colour where the scene is drawn straight,
+     * linear light where it draws through post buffers). */
+    fogSpace?: "auto" | "display" | "linear";
+    /** World units per metre for the viewer's height (default 1), and
+     * metres added to the camera's height (default 0). */
+    metersPerUnit?: number;
+    altitude?: number;
+    /** The tier asked for (default "full"). */
+    tier?: SkyTier;
+  }
+  /** The sky (a Mesh: add it to the scene, call `update` once a frame). */
+  export class SkyAtmosphere extends Mesh {
+    constructor(options?: SkyAtmosphereOptions);
+    readonly isSkyAtmosphere: true;
+    /** The time and place; change them freely (or with `setTime`). */
+    readonly time: SkyTime;
+    readonly place: SkyPlace;
+    timeScale: number;
+    intensity: number;
+    sunIntensity: number;
+    moonlight: number;
+    starBrightness: number;
+    nightBrightness: number;
+    /** Since API_MINOR 48 (`PROCEDURAL_STARS_MINOR`): the stars' twinkle
+     * (0 to 2); undefined before. */
+    twinkle: number;
+    sunDisc: boolean;
+    moon: boolean;
+    readonly milkyWay: boolean;
+    light: DirectionalLight | null;
+    lightDistance: number;
+    environment: boolean;
+    environmentInterval: number;
+    environmentAngle: number;
+    haze: number;
+    hazeStrength: number;
+    fogSpace: "auto" | "display" | "linear";
+    metersPerUnit: number;
+    altitude: number;
+    turbidity: number;
+    /** Where the sun, moon and stars were at the last `update`. */
+    readonly positions: SkyPositions;
+    /** The light the sky drives: its stepped direction, colour and
+     * intensity, and whether it is the moon. */
+    readonly lightDirection: Vector3;
+    readonly lightColor: Color;
+    readonly lightIntensity: number;
+    readonly lightIsMoon: boolean;
+    /** 1 by day to 0 by night (the sun's fade from 5° to 10° down). */
+    readonly daylight: number;
+    /** The tier drawing now, and the one asked for. */
+    readonly tier: SkyTier;
+    requestedTier: SkyTier;
+    readonly atmosphere: Readonly<Required<SkyAtmosphereParameters>>;
+    /** Changes the air (missing fields keep theirs); the tables are made again. */
+    setAtmosphere(parameters: SkyAtmosphereParameters): this;
+    setTime(day: number, hours: number, year?: number | null): this;
+    sunDirection(target?: Vector3): Vector3;
+    moonDirection(target?: Vector3): Vector3;
+    moonPhase(): MoonPhase;
+    addLayer(layer: SkyLayer): this;
+    removeLayer(name: string): this;
+    /** The layers added with `addLayer`, in order (a copy). `layers` is `Object3D`'s `Layers`, as on every object. */
+    readonly skyLayers: readonly SkyLayer[];
+    /** The clear sky's shading for one's own passes (see `SkyShading`). */
+    shading(): SkyShading;
+    /** The aerial perspective as material hooks (a fog hook), one object
+     * kept up to date by `update`. */
+    readonly aerialPerspective: MaterialHooks;
+    /** Puts it on every mesh material under `root` without hooks of its own
+     * (or with hooks but no fog hook, whose uniforms it joins), not on
+     * ShaderMaterials; returns how many changed. */
+    applyAerialPerspective(root: Object3D): number;
+    /** Moves the time on by `seconds × timeScale`, places the bodies, draws
+     * this frame's tables (once a frame, however often it is called) and
+     * drives the light, background and environment. */
+    update(seconds?: number, camera?: Camera | null): this;
+    /** Compiles every program the sky draws with at its tier, throwing the
+     * first refusal as a SyntaxError. */
+    compile(): void;
+    readonly shaderError: string | null;
+    dispose(): void;
+  }
+}
+
+// ===========================================================================
+/** The weather's effects on the scene (since API_MINOR 40, `WEATHER_MINOR`;
+ * older games cannot import it: a TypeError). An engine extension: three.js
+ * has no wind. For now the wind: a `WindField` whose mean veers (±12°) and
+ * swells (±15%) over tens of seconds, with gusts and lulls 32 m across and
+ * rolls 8 m across within them carried downwind at the mean wind's speed
+ * (Taylor's frozen turbulence), and its direction wandering from place to
+ * place. Its CPU twin, `velocityAt`, gives the same bits natively, in
+ * browsers and in `starhermit-weather-kernel` for the same settings and
+ * time, for gameplay and lockstep. `update(camera)` fills a 128² field
+ * texture (2 m a texel, 256 m across) around the camera with a fragment
+ * pass, this frame's wind and last frame's, which any material's hooks read
+ * (`WIND_HOOK_WGSL` with the field's `uniforms`), and `sway`/`swayMesh` bend
+ * grass and sway trees by it in a vertex hook, shadows and prepasses alike.
+ * Tiers: "full" a float field (RGBA32F, or RGBA16F written unclamped where
+ * 32-bit floats do not render), "reduced" an RGBA8 field where float targets
+ * do not render, "minimal" the mean wind alone without a field (a game's
+ * `maxTier`), "off" still foliage at the lowest graphics level (quantum).
+ * Swaying fades out with distance from the camera, nearer at lower levels
+ * (20 m at level 1 to 120 m at infinite; trees 1.5 times as far).
+ * `velocityAt` works in every tier. After Solstice (MIT). */
+declare module "starhermit:weather" {
+  import type { Box3, Camera, DirectionalLight, Group, WebGLRenderTarget, Material, MaterialHooks, Mesh, Object3D, ShaderUniform, Texture, Vector2, Vector3, Vector4 } from "starhermit:scene";
+
+  export type WindTier = "full" | "reduced" | "minimal" | "off";
+  export interface WindSettings {
+    /** The mean wind 10 m up, m/s, 0 to 100 (default 5). */
+    speed?: number;
+    /** The way it blows toward, radians from +x toward +z (default 0). */
+    direction?: number;
+    /** Gusts and lulls, 0..1 (default 0.5). */
+    gustiness?: number;
+    /** How far the direction wanders from place to place, 0..1 (default 0.3). */
+    turbulence?: number;
+    /** Which wind: a whole number below 2^24 (default 1). */
+    seed?: number;
+  }
+  export interface SwayOptions {
+    /** "grass" (default): bends from y = 0 in its mesh along an arc (keeping
+     * its length) by an angle growing with the drag (the wind's speed
+     * squared) until it lies over, shimmering, its normals tilted with it.
+     * "tree": the trunk leans with the drag and sways from its base at the
+     * mesh's origin, branches (beyond 0.5 m of the axis) swing behind it by
+     * the way they point, every part of the tree reading the wind at its
+     * trunk. */
+    kind?: "grass" | "tree";
+    /** Leaves flutter: true every vertex, "custom" by the geometry's
+     * `custom.z` weight with `custom.y` the branch's phase
+     * (starhermit-trees' vertex stream), false (default) none. */
+    flutter?: boolean | "custom";
+    /** How far the wind bends it (default 1). */
+    strength?: number;
+    /** How strongly leaves flutter (default 1). */
+    flutterStrength?: number;
+    /** "swayed" (default): shadow maps see the swayed pose; "rest": the pose
+     * at rest. */
+    shadows?: "swayed" | "rest";
+  }
+  export interface WindUniforms {
+    windField: { value: Texture | null };
+    windGrid: { value: Vector4 };
+    windTimes: { value: Vector4 };
+    windEye: { value: Vector4 };
+    windMean: { value: Vector4 };
+  }
+  /** WGSL for a material's hooks: `wind_sample(xz: vec2f) -> vec4f` (this
+   * frame's wind 10 m up in xy and last frame's in zw, m/s along x and z),
+   * `wind_at(xz)` and `wind_at_previous(xz)`; give the hooks a field's
+   * `uniforms`. Declare it once in a material's parts. */
+  export const WIND_HOOK_WGSL: string;
+  /** `wind_sway(v: Vertex) -> Vertex` for a vertex hook (after
+   * WIND_HOOK_WGSL); `sway` sets its uniform and defines. */
+  export const WIND_SWAY_WGSL: string;
+  /** `wind_velocity(a, b, c: vec4f, xz: vec2f) -> vec2f`, the GPU twin of
+   * `velocityAt`, from `snapshot`'s three vec4s. */
+  export const WIND_FIELD_WGSL: string;
+  export const WIND_FIELD_TEXELS: 128;
+  export const WIND_FIELD_TEXEL_METRES: 2;
+  export class WindField {
+    constructor(settings?: WindSettings);
+    /** The settings; changing one (or `set`) keeps the gusts already in the
+     * air where they are, carried on at the new mean from `time`. */
+    speed: number;
+    direction: number;
+    gustiness: number;
+    turbulence: number;
+    seed: number;
+    set(settings: WindSettings, time?: number): this;
+    /** The CPU twin's 8 numbers (starhermit-weather-kernel's `wind_params`). */
+    readonly params: Float64Array;
+    readonly uniforms: WindUniforms;
+    /** The best tier the game allows (default "full"). */
+    maxTier: WindTier;
+    /** The tier of the last `update`. When the device (no float targets)
+     * or the lowest graphics level lowers it below `maxTier`, Options →
+     * Graphics carries a note saying so. */
+    readonly tier: WindTier;
+    /** The best tier this device and graphics level allow, whatever
+     * `maxTier` says. `renderer.capabilities` stays three.js's device
+     * facts (`floatRenderable`, which this follows from); the tier is this
+     * module's policy, so it is reported here rather than there. */
+    static deviceTier(): WindTier;
+    /** The field (RGBA: this frame's wind in rg, last frame's in ba; RGBA8
+     * scaled by `uniforms.windEye.w`), or null without one. */
+    readonly texture: Texture | null;
+    /** Seconds of the wind's clock; `update` advances it. */
+    time: number;
+    /** The wind 10 m up at (x, z) at `time` (default `this.time`): m/s
+     * along x in `x` and along z in `y`. Deterministic on every runtime. */
+    velocityAt(x: number, z: number, time?: number, target?: Vector2): Vector2;
+    /** The wind at (x, z) pairs, two numbers a point. */
+    velocities(points: ArrayLike<number>, time?: number, out?: Float32Array): Float32Array;
+    /** The 12 numbers `WIND_FIELD_WGSL` takes for the wind at `time`. */
+    snapshot(time?: number, out?: Float32Array): Float32Array;
+    /** Advances the clock by `delta` (default the frame's), centres the
+     * field on `camera` and fills it. Once a frame, before rendering. */
+    update(camera?: Object3D | null, delta?: number): void;
+    readonly shaderError: string | null;
+    /** Adds the sway vertex hook to `material`'s hooks (after a vertex
+     * hook it has); set its own hooks first. */
+    sway<T extends Material>(material: T, options?: SwayOptions): T;
+    /** `sway` for the mesh's materials, and its geometry's bounding sphere
+     * grown by how far the wind can carry it (once a geometry). */
+    swayMesh<T extends Mesh>(mesh: T, options?: SwayOptions): T;
+    dispose(): void;
+  }
+
+  // -- The weather and its visuals (host API 1.40, WEATHER_EFFECTS_MINOR) --
+  // Solstice's weather model and its effects: volumetric clouds as a
+  // SkyAtmosphere layer, rain kept from under roofs, wet surfaces and
+  // puddles, lightning and thunder. The CPU parts (the model, its easing
+  // and cycle, the cloud noise, rain's accumulators, strikes) are
+  // starhermit-weather's: the same numbers natively and in browsers.
+  // Distances are metres (a world unit is a metre).
+
+  export type WeatherKind = "clear" | "cirrus" | "fair" | "broken" | "overcast" | "storm";
+  export interface WeatherSettings {
+    /** Share of the sky the main layer covers, 0..1 (default 0.3). */
+    coverage?: number;
+    /** 0 flat stratus, 0.5 stratocumulus, 1 heaped cumulus (0.9). */
+    cloudType?: number;
+    /** The cloud base above the ground, m (1200), and the layer's depth,
+     * m (1600). */
+    base?: number;
+    thickness?: number;
+    /** How thick the cloud is inside: 1 ordinary, more rain-bearing (1). */
+    density?: number;
+    /** Share of the sky high cirrus covers, 0..1 (0.15). */
+    cirrus?: number;
+    /** The wind at cloud height, m/s (7), and the compass bearing it blows
+     * from, degrees (250; 270 a westerly, toward +X; north is −Z). */
+    windSpeed?: number;
+    windFrom?: number;
+    /** How gusty the wind near the ground is and how much its direction
+     * wanders, 0..1 (0.4 each). */
+    gusts?: number;
+    turbulence?: number;
+    /** How fast clouds grow and fade (1). */
+    evolution?: number;
+    /** How heavily it rains, 0..1 (0; 1 a 40 mm/h downpour). */
+    rain?: number;
+    /** Lightning strikes a minute (0). */
+    thunder?: number;
+  }
+  /** What the sky is doing, in Solstice's `.weather` text: a setting a
+   * line (`coverage 0.3`, `type 0.9`, `base 1200`, `thickness 1600`,
+   * `density 1`, `cirrus 0.15`, `wind speed=7 from=250 gusts=0.45
+   * turbulence=0.45`, `evolution 1`, `rain 0`, `thunder 0`), `#` starting
+   * a comment; every setting has a default. Fields are kept as binary32
+   * (`toArray`). */
+  export class Weather implements Required<WeatherSettings> {
+    constructor(settings?: WeatherSettings);
+    coverage: number;
+    cloudType: number;
+    base: number;
+    thickness: number;
+    density: number;
+    cirrus: number;
+    windSpeed: number;
+    windFrom: number;
+    gusts: number;
+    turbulence: number;
+    evolution: number;
+    rain: number;
+    thunder: number;
+    /** The built-in kinds: clear, fair, broken, overcast, storm, cirrus. */
+    static readonly names: readonly WeatherKind[];
+    /** Reads the text; a SyntaxError names the line at fault. */
+    static parse(text: string): Weather;
+    /** A built-in kind, or null. */
+    static byName(name: string): Weather | null;
+    static fromArray(a: ArrayLike<number>, target?: Weather): Weather;
+    /** The 13 numbers in the text's order. */
+    toArray(out?: Float64Array): Float64Array;
+    /** The text `parse` reads (it reads back to the same weather). */
+    toText(): string;
+    /** Part way to `to` (0..1); the wind turns the short way round. */
+    lerp(to: Weather, t: number, target?: Weather): Weather;
+    /** The wind at cloud height, m/s along +X and +Z. */
+    windVelocity(target?: Vector2): Vector2;
+    clone(): Weather;
+    copy(other: Weather): this;
+    equals(other: Weather): boolean;
+  }
+  /** The weather as it goes on: where it is, where it eases to, how far the
+   * wind has carried the clouds and how far they have boiled, and a
+   * WeatherCycle if the sky changes by itself; the same numbers on every
+   * runtime for the same calls. */
+  export class WeatherState {
+    constructor(weather?: Weather | WeatherSettings | WeatherKind);
+    /** Its 34 numbers (save them to resume a weather). */
+    readonly array: Float64Array;
+    readonly current: Weather;
+    readonly target: Weather;
+    /** Eases toward `weather` over about `seconds` (at once for 0, the
+     * default), stopping any cycle. */
+    set(weather: Weather | WeatherSettings | WeatherKind, seconds?: number): this;
+    /** The sky changes by itself from the named kind. */
+    cycle(start?: WeatherKind, seed?: number): this;
+    readonly cycling: boolean;
+    readonly kind: WeatherKind | null;
+    /** Moves on (a second at a time); the kind the cycle moved to, if. */
+    advance(seconds: number): WeatherKind | null;
+    /** How far the wind has carried the clouds, m (wrapping at 252 km). */
+    readonly windOffset: Vector2;
+    readonly evolution: number;
+  }
+  /** A sky that changes by itself: two to five minutes in a kind, then one
+   * that could follow it (clear to fair or cirrus, fair to broken or
+   * clear, broken to overcast or fair, overcast to storm or broken, storm
+   * to broken or overcast, cirrus to fair or broken), each change easing
+   * in over 90 s. Deterministic for its seed. */
+  export class WeatherCycle {
+    constructor(start?: WeatherKind, seed?: number);
+    static readonly DWELL: readonly [number, number];
+    static readonly TRANSITION: number;
+    readonly state: WeatherState;
+    readonly current: WeatherKind;
+    advance(seconds: number): WeatherKind | null;
+  }
+  /** "full": half resolution with temporal reprojection (last frame's
+   * view-projection), skipping texels geometry covers (it reads
+   * `renderer.sceneDepth`, so the frame draws the depth prepass);
+   * "quarter": a quarter resolution without history, RGBA8 (radiance as
+   * c / (c + 1)) where half-float targets do not render; "dome": a 2D
+   * cloud dome from the weather map; "off": clear sky. */
+  export type CloudTier = "full" | "quarter" | "dome" | "off";
+  /** "full": a 512² cover map over 128 m, three rings of four layers of
+   * drops, splashes and drips; "reduced": a 256² map, two layers, no
+   * drips; "minimal": no cover map (the game's shelter boxes alone), two
+   * rings of two layers; "off": no drops (surfaces still wet). */
+  export type RainTier = "full" | "reduced" | "minimal" | "off";
+  /** Volumetric clouds (Schneider 2015, Hillaire 2016): the sky layer
+   * `weather_clouds`, marched through Perlin-Worley (128³) and Worley (32³)
+   * noise the CPU bakes a few rows a frame (`noiseRows`; the "dome" tier
+   * until then) over a weather map whose coverage is ranked through its own
+   * CDF; a two-lobe phase, multiple-scattering octaves, diffusion through
+   * deep cloud, skylight and the ground's bounce; their shadow on the
+   * ground (WeatherEffects' light hook) and a panorama the sky's
+   * environment and aerial passes read (overcast dims the skylight), as
+   * does, from host API 1.42 (`REFLECTED_CLOUDS_MINOR`), its dome seen
+   * through a camera other than the one the weather follows (a planar
+   * reflection's mirror camera, a cube camera): the on-screen clouds are
+   * that camera's alone (before 1.42 every pass's dome reads them at its
+   * own pixels). Its tier is lowered to the device and graphics level with a note in
+   * Options → Graphics. */
+  export class VolumetricClouds {
+    private constructor();
+    requestedTier: CloudTier;
+    readonly tier: CloudTier;
+    /** Shape-noise rows baked a frame (default 32, at most 128; the "dome"
+     * tier until baked). */
+    noiseRows: number;
+    /** Whether the noise volumes are baked. */
+    readonly ready: boolean;
+    /** The weather map's coverage CDF, 256 entries. */
+    readonly coverageCdf: Float32Array;
+    /** The light hook's uniforms (`wxcShadowMap`, `wxcShadowArea`). */
+    readonly hookUniforms: { wxcShadowMap: { value: Texture | null }; wxcShadowArea: { value: Vector4 } };
+    static deviceTier(): CloudTier;
+    readonly shaderError: string | null;
+    compile(): void;
+    dispose(): void;
+  }
+  /** Rain (Solstice's): drops placed by a hash and the clock, nothing
+   * simulated, carried by the mean wind and falling at Gunn and Kinzer's
+   * speeds in Marshall and Palmer's numbers, each a streak over 1/45 s;
+   * splashes and drips from eaves; none under what stands over them (a
+   * cover map drawn from above, or `setShelters`). */
+  export class Rain {
+    private constructor();
+    requestedTier: RainTier;
+    readonly tier: RainTier;
+    readonly mesh: Mesh;
+    /** Seconds of this rain, mm/h, wetness 0..1, puddles 0..1. */
+    readonly state: Float64Array;
+    readonly rate: number;
+    readonly wetness: number;
+    readonly puddles: number;
+    /** The surface hook's uniforms. */
+    readonly uniforms: Record<string, ShaderUniform>;
+    /** For water's hooks with RAIN_RINGS_WGSL: `rainRings` (seconds, the
+     * rings' density 0..1). */
+    readonly ringUniforms: { rainRings: { value: Vector4 } };
+    /** Set when what stands in the rain moved (it is redrawn anyway when
+     * the camera moves 16 m). */
+    coverNeedsUpdate: boolean;
+    /** What casts the cover map (default the scene). */
+    coverRoot: Object3D | null;
+    /** Where drops splash where nothing was drawn (sea level; default
+     * -Infinity: none). */
+    ground: number;
+    /** The cover map (heights under its top, 16 bits in red and green)
+     * and the rain map made from it (height, hollow depth in blue, eave in
+     * alpha), for inspection; null without one. */
+    readonly coverTarget: WebGLRenderTarget | null;
+    readonly mapTarget: WebGLRenderTarget | null;
+    /** Up to 8 boxes that keep rain out (and surfaces dry) where there is
+     * no cover map. */
+    setShelters(boxes: readonly Box3[]): this;
+    static deviceTier(): RainTier;
+    readonly shaderError: string | null;
+    compile(): void;
+    dispose(): void;
+  }
+  export interface Strike {
+    /** Metres away, and toward it from the camera. */
+    distance: number;
+    direction: Vector3;
+    toGround: boolean;
+    /** Seconds since the flash; brightness 0..1 and illuminance (in the
+     * sun's units) now. */
+    age: number;
+    brightness: number;
+    illuminance: number;
+  }
+  /** Lightning (Rakov and Uman, after Solstice): strikes as a Poisson
+   * process at the weather's `thunder` rate, 0.6–9 km off, a third to the
+   * ground with one to five return strokes 30–90 ms apart and a branching
+   * bolt drawn as additive ribbons; the flash lights the sky and clouds
+   * and the scene (its DirectionalLight `light`, by the square of the
+   * distance); thunder (filtered noise rendered offline by the engine's
+   * audio) heard after the flash by the distance at 343 m/s. */
+  export class Lightning {
+    private constructor();
+    readonly state: Float64Array;
+    readonly light: DirectionalLight;
+    readonly bolt: Mesh;
+    /** The flash light's intensity for a flash 2 km off at its peak
+     * (default 4; it shines from the cloud deck above the flash); its glow in the sky (default 2); thunder's loudness
+     * (default 1, 0 silent). */
+    flashIntensity: number;
+    skyGlow: number;
+    thunderVolume: number;
+    onStrike: ((strike: Strike, thunderDelay: number) => void) | null;
+    /** A strike at the next update, 1.5–4 km ahead. */
+    strikeSoon(): this;
+    readonly strike: Strike | null;
+    readonly strikes: number;
+    /** A flash, until just after its last stroke: exposure holds. The
+     * lightning sets `renderer.exposure.hold` for it (and clears it after;
+     * never a hold the game set itself), so automatic exposure
+     * (`renderer.exposure.auto`) neither darkens for the flash nor
+     * brightens after it. */
+    readonly holdsExposure: boolean;
+    readonly shaderError: string | null;
+    compile(): void;
+    dispose(): void;
+  }
+  export interface WeatherEffectsOptions {
+    /** The starting weather (default "fair"). */
+    weather?: Weather | WeatherSettings | WeatherKind;
+    /** The sky changes by itself from the starting kind (default false). */
+    cycle?: boolean | { seed?: number };
+    /** The SkyAtmosphere the clouds join (none: no clouds). */
+    sky?: import("starhermit:sky").SkyAtmosphere | null;
+    /** A WindField the weather drives: half the cloud-height wind, its
+     * gusts and turbulence. */
+    wind?: WindField | null;
+    /** Tiers asked for (default "full"), each lowered to the device. */
+    clouds?: CloudTier;
+    rain?: RainTier;
+    /** Lightning and thunder (default true each); the lightning's seed. */
+    lightning?: boolean;
+    thunder?: boolean;
+    seed?: number;
+    /** Adapt the exposure to the weather (default false). Where automatic
+     * exposure runs (`renderer.capabilities.screenEffects` is set) this
+     * defers to it: it turns `renderer.exposure.auto` on (with a sky
+     * `{ night: { minEv: 1, maxEv: 15 }, daylight: sky }`, so night stays
+     * dark; a game's own settings are kept) and off again, and the
+     * lightning holds it through flashes. Elsewhere (the fallback) it eases
+     * `renderer.toneMappingExposure` with the clouds' dimming, held through
+     * flashes. */
+    autoExposure?: boolean;
+  }
+  /** The weather and its effects, an Object3D the game adds to the scene
+   * (it holds the rain, the bolt and the flash's light); `update` once a
+   * frame after moving the camera, before rendering. Lit materials take its
+   * `hooks` (or `apply(root)`): the clouds' shadow on the sun and wet
+   * surfaces (Lagarde: porous surfaces darken as their pores fill, then a
+   * film turns them glossy; puddles in the hollows of level ground, filled
+   * while it rains and drained after, faster in wind, ringed by drops;
+   * streaks down walls; nothing under a roof). */
+  export class WeatherEffects extends Group {
+    constructor(options?: WeatherEffectsOptions);
+    readonly isWeatherEffects: true;
+    readonly state: WeatherState;
+    readonly clouds: VolumetricClouds | null;
+    readonly rain: Rain | null;
+    readonly lightning: Lightning | null;
+    /** The exposure autoExposure's fallback adapts from. */
+    exposure: number;
+    autoExposure: boolean;
+    readonly weather: Weather;
+    setWeather(weather: Weather | WeatherSettings | WeatherKind, seconds?: number): this;
+    cycle(start?: WeatherKind, seed?: number): this;
+    /** A light hook and a surface hook for lit materials, one object. */
+    readonly hooks: MaterialHooks;
+    /** The hooks on every lit mesh material under `root` (after their own
+     * surface and light hooks); how many it changed. */
+    apply(root: Object3D): number;
+    update(seconds?: number, camera?: Camera | null): this;
+    dispose(): void;
+  }
+  /** WGSL for water's own hooks: `rain_rings(xz, time, density, footprint)
+   * -> vec3f`, the slope rain's rings give the water (x, z) and the mean
+   * square slope it adds to its roughness (z), seen by a pixel `footprint`
+   * metres across; with `Rain.ringUniforms`' (seconds, density). */
+  export const RAIN_RINGS_WGSL: string;
 }
 
 // ===========================================================================
@@ -8463,10 +14585,22 @@ declare module "starhermit:canvas" {
   // and repeat it (`texture.wrapS = wrapT = RepeatWrapping` with
   // `texture.repeat`), or split a large surface into several meshes, each
   // with its own canvas of at most 2048 pixels a side.
-  // Not supported: `filter`, `imageSmoothingQuality` above "low" (it is
-  // recorded only), `fontStretch`, `fontVariantCaps`, `textRendering`,
-  // `lab()`/`lch()`/`oklab()`/`oklch()`/`color()` colors, `currentcolor`
-  // (black), focus rings, `isContextLost`, blobs and transfers.
+  // - Filters (API_MINOR 55): what a call paints is drawn into a layer, the
+  //   shape's box grown by how far the functions spread (3 times a blur's
+  //   deviation, and a shadow's offset) within the canvas's grown alike,
+  //   which costs 14 a pixel, plus 50 for each blur() or drop-shadow() (and
+  //   for the context's own shadow) and 12 for each color function.
+  // - Smoothing (API_MINOR 55): at `imageSmoothingQuality` `medium` or
+  //   `high` an image drawn smaller costs 4 a pixel of the whole image (its
+  //   mipmaps) and 64 a pixel drawn, drawn larger 32, or 100 bicubically.
+  // Not supported: before API_MINOR 55 `filter` (`CANVAS_FILTER_MINOR`),
+  // `imageSmoothingQuality` above "low" (recorded only:
+  // `CANVAS_SMOOTHING_QUALITY_MINOR`), `fontStretch`, `fontVariantCaps` and
+  // `textRendering` (`CANVAS_FONT_PROPERTIES_MINOR`) and `lab()`/`lch()`/
+  // `oklab()`/`oklch()`/`color()` colors (`CANVAS_COLOR4_MINOR`); ever:
+  // `url()` filters, `calc()`, `color-mix()` and relative colors,
+  // `currentcolor` (black), focus rings, `isContextLost`, blobs and
+  // transfers.
 
   /** A drawable image: `drawImage`, patterns and `ImageBitmap` sources. */
   export type CanvasImageSource = OffscreenCanvas | ImageBitmap;
@@ -8496,7 +14630,9 @@ declare module "starhermit:canvas" {
     close(): void;
   }
   /** Decodes a package image or image bytes, PNG or WebP (an animated
-   * WebP's first frame; rejects with an Error named `EncodingError` for
+   * WebP's first frame), and JPEG since API_MINOR 43 (`JPEG_IMAGES_MINOR`;
+   * its Exif orientation applied, so `drawImage` draws it as a browser
+   * does; rejects with an Error named `EncodingError` for
    * data it cannot decode, a RangeError past 4,096 pixels on a side). Images
    * decode off the game's thread, two at a time, and settle as a frame
    * begins; at most 128 wait at once, an image's bytes are at most 16 MiB
@@ -8583,6 +14719,9 @@ declare module "starhermit:canvas" {
   export type CanvasTextBaseline = "top" | "hanging" | "middle" | "alphabetic" | "ideographic" | "bottom";
   export type CanvasDirection = "ltr" | "rtl" | "inherit";
   export type CanvasFontKerning = "auto" | "normal" | "none";
+  export type CanvasFontStretch = "ultra-condensed" | "extra-condensed" | "condensed" | "semi-condensed" | "normal" | "semi-expanded" | "expanded" | "extra-expanded" | "ultra-expanded";
+  export type CanvasFontVariantCaps = "normal" | "small-caps" | "all-small-caps" | "petite-caps" | "all-petite-caps" | "unicase" | "titling-caps";
+  export type CanvasTextRendering = "auto" | "optimizeSpeed" | "optimizeLegibility" | "geometricPrecision";
   export type PatternRepetition = "repeat" | "repeat-x" | "repeat-y" | "no-repeat" | "";
 
   export interface TextMetrics {
@@ -8702,6 +14841,20 @@ declare module "starhermit:canvas" {
     letterSpacing: string;
     wordSpacing: string;
     fontKerning: CanvasFontKerning;
+    /** Since API_MINOR 55 (`CANVAS_FONT_PROPERTIES_MINOR`): which of a
+     * family's `FontFace`s draws, by width (a part of the font value:
+     * setting `font` sets it). */
+    fontStretch: CanvasFontStretch;
+    /** Since API_MINOR 55 (`CANVAS_FONT_PROPERTIES_MINOR`): the font's
+     * capitals for its letters, or, where the face has none, capitals at
+     * 0.7 of the size as browsers synthesize them (left-to-right text). A
+     * part of the font value: setting `font` sets it (its `small-caps` is
+     * this one; before 55 that was the face's own feature or nothing). */
+    fontVariantCaps: CanvasFontVariantCaps;
+    /** Since API_MINOR 55 (`CANVAS_FONT_PROPERTIES_MINOR`):
+     * `"optimizeSpeed"` draws without optional ligatures, as Chrome does;
+     * the others draw alike. */
+    textRendering: CanvasTextRendering;
     fillText(text: string, x: number, y: number, maxWidth?: number): void;
     strokeText(text: string, x: number, y: number, maxWidth?: number): void;
     measureText(text: string): TextMetrics;
@@ -8711,7 +14864,20 @@ declare module "starhermit:canvas" {
     drawImage(image: CanvasImageSource, dx: number, dy: number, dw: number, dh: number): void;
     drawImage(image: CanvasImageSource, sx: number, sy: number, sw: number, sh: number, dx: number, dy: number, dw: number, dh: number): void;
     imageSmoothingEnabled: boolean;
+    /** Since API_MINOR 55 (`CANVAS_SMOOTHING_QUALITY_MINOR`; recorded only
+     * before) images and patterns drawn smaller are sampled between their
+     * mipmaps at `"medium"` and `"high"`, and drawImage enlarging on both
+     * axes bicubically (Mitchell) at `"high"`: Chrome's pixels. */
     imageSmoothingQuality: "low" | "medium" | "high";
+    /** Since API_MINOR 55 (`CANVAS_FILTER_MINOR`; no such property before):
+     * CSS filter functions over what each fill, stroke, text or drawImage
+     * call paints (its global alpha applied), before its shadow and
+     * compositing: `blur()`, `drop-shadow()`, `brightness()`, `contrast()`,
+     * `grayscale()`, `hue-rotate()`, `invert()`, `opacity()`, `saturate()`
+     * and `sepia()`, in a list, or `"none"` (the default). Lengths are
+     * canvas pixels whatever the transform. At most 32 functions and 1,024
+     * characters, deviations at most 256; any other value is ignored. */
+    filter: string;
     // pixels
     /** `IndexSizeError` for a zero size. */
     createImageData(width: number, height: number): ImageData;
@@ -8726,6 +14892,9 @@ declare module "starhermit:canvas" {
 
   /** A font from the package (TTF, OTF, TTC or OTC), as the web's FontFace. */
   export class FontFace {
+    /** `stretch` (a keyword or a percentage of 50 to 200) is used since
+     * API_MINOR 55 (`CANVAS_FONT_PROPERTIES_MINOR`): CSS font matching
+     * picks a family's faces by width first. */
     constructor(family: string, source: string | Uint8Array | ArrayBuffer, descriptors?: { style?: string; weight?: string; stretch?: string });
     readonly family: string;
     readonly status: "unloaded" | "loading" | "loaded" | "error";
@@ -9081,6 +15250,21 @@ declare module "starhermit:draw" {
    * frame it is drawn; see `Budgets` for when it goes and what a full
    * budget does. */
   export function image(source: Texture | OffscreenCanvas | ImageBitmap, x: number, y: number, width?: number, height?: number, options?: ImageOptions): void;
+  /** `ui.retain` for the overlay (since API_MINOR 41, `RETAIN_MINOR`): the
+   * `starhermit:draw` calls `paint` makes recorded, and made again
+   * natively without calling `paint` while `version` (a number or a
+   * string) is the same, and the fonts the game added and the UI's scale,
+   * text size, contrast and styles (`box`'s) are as they were. No input
+   * reaches drawing, so nothing else builds it. The items draw in call
+   * order among the frame's others, each counting toward the frame's
+   * budgets, with canvases and textures as they are now (a canvas
+   * redrawn shows its new pixels). `paint` builds and measures no widgets
+   * (a `starhermit:ui` call in it is a TypeError: put widgets in
+   * `ui.retain`); a `draw.retain` inside `ui.retain` replays with it.
+   * Draw keys are apart from UI keys. Records, lifetime, limits and fuel
+   * are `ui.retain`'s. True on a frame `paint` ran. Undefined for games
+   * declaring an older `engine.minor`. */
+  export const retain: ((key: string, version: number | string, paint: () => void) => boolean) | undefined;
 }
 
 // ===========================================================================
@@ -9510,7 +15694,14 @@ declare module "starhermit:ui" {
    * wide as that option (within the window). Before, it was always as wide
    * as its widest option whatever its style said, as older games keep it.
    * The open list's options scrolled out of it are offscreen to assistive
-   * technology, not part of a scroll area the select is in. */
+   * technology, not part of a scroll area the select is in. Since
+   * API_MINOR 55 the open list shows every option that fits between the
+   * control and the window's edge (below it, else above it, else the
+   * roomier side) and scrolls only when they do not all fit, with a scroll
+   * bar at its end edge styled by the `track` and `bar` parts (as a scroll
+   * area's): arrows at the ends that have more, a draggable thumb, and a
+   * finger's drag over the options scrolls too. Before, it showed at most
+   * eight options with no bar, as older games keep it. */
   export function select(label: string, index: number, options: readonly (string | SelectOption)[], extra?: WidgetOptions): number;
   /** Left/right arrows through the options; returns the index. */
   export function cycle(label: string, index: number, options: readonly string[], extra?: WidgetOptions): number;
@@ -9662,6 +15853,69 @@ declare module "starhermit:ui" {
    * nothing had focus); the same all through a frame (since API_MINOR 12:
    * before, it was null once the frame's first widget was built). */
   export function focused(): string | null;
+
+  // -- Questions about the last frame laid out (since API_MINOR 45) ----------
+  // UI_QUERIES_MINOR: undefined for games declaring an older engine.minor
+  // (their natives throw a TypeError). Each answers for the last frame the
+  // UI laid out, whether its game built it or `retain` replayed it (the
+  // same calls lay out the same elements, so the answers are the same);
+  // during a frame's build that is the frame before. They read what the UI
+  // already keeps of a frame: no build code runs, and a call costs about
+  // one instruction (`hitTest` one more an element it returns). Only
+  // elements built with an `id(…)` are known to them: an element without
+  // one is never in `hitTest`'s list, and its id is no `focusedId`.
+  // Coordinates and rectangles are window pixels, as `lastRect()` and the
+  // pointer give them.
+  //
+  //   // Each frame: the smallest element under the pointer with a tooltip,
+  //   // and whether a click there is the UI's.
+  //   const p = input.pointer();
+  //   const hits = p ? ui.hitTest(p.x, p.y) : [];
+  //   const tip = hits.find((h) => h.tooltip);   // innermost first
+  //   const clickable = hits.some((h) => h.interactive && !h.disabled);
+  //   const box = ui.rectOf("inventory");          // { x, y, width, height } | null
+  //   if (ui.focusedId() === "chat") showChatHints();
+
+  /** The rectangle (window pixels, as the call returned it and `lastRect()`
+   * gave it after the call: a container's once its children were built)
+   * of the first widget or container the last frame laid out with
+   * `id(id)`; null when it built none, or placed none (a `target`, which
+   * has no layout, is not placed). Unclipped: a widget scrolled out of
+   * view keeps its rectangle (`hitTest` respects clips). */
+  export function rectOf(id: string): Rect | null;
+  /** One element `hitTest` found under a point. */
+  export interface UiHit extends Rect {
+    /** Its `id(…)`. */
+    readonly id: string;
+    /** It takes clicks: a button, checkbox, toggle, slider, select, cycle,
+     * text field, tab or key capture, or a custom `widget` of such a kind
+     * or a region; not a label, heading, paragraph, image, meter, progress
+     * bar or container, and never a `target` (which takes nothing). True
+     * for a disabled control too (see `disabled`), which still covers what
+     * is under it. */
+    readonly interactive: boolean;
+    /** Built disabled (`disabled: true`, or inside a disabled container): it
+     * never activates. */
+    readonly disabled: boolean;
+    /** It reports the secondary button and the context-menu key: a custom
+     * `widget` (its result's `secondary`). The built-in controls ignore
+     * the secondary button, and the UI has no context menus of its own. */
+    readonly secondary: boolean;
+    /** It has a tooltip (`tooltip(…)`, a text or a builder). */
+    readonly tooltip: boolean;
+  }
+  /** The elements built with an id that the last frame laid out under the
+   * point (`x`, `y` window pixels) and showing there, innermost first: the
+   * deepest in containers first and, of those as deep, the one drawn last
+   * (over the others) first. What is clipped away there (scrolled out of a
+   * scroll area, outside a clipped container or an `area`) is not under
+   * it. Elements without an id are left out (their containers still come,
+   * if they have one). A new frozen array of frozen objects each call. */
+  export function hitTest(x: number, y: number): readonly UiHit[];
+  /** The `id(…)` of the widget focused as the last frame ended, beside
+   * `focused()`'s label; null when nothing had focus or the focused widget
+   * was built without an id. */
+  export function focusedId(): string | null;
   /** Names an area the game draws itself (since API_MINOR 17): a Canvas 2D
    * game's button shown with `draw.image`, a board's tile. It is a node of
    * the UI's accessibility tree named `text` over `rect` (window pixels,
@@ -10572,7 +16826,16 @@ declare module "starhermit:ui" {
     /** Screen readers announce it as it shows (default true). */
     announce?: boolean;
     /** The game's look for its box and text instead of the engine's, as
-     * `ui.style(…)` takes it. */
+     * `ui.style(…)` takes it. Since API_MINOR 41 (`TOAST_STYLE_MINOR`)
+     * its text sets as a label's (`font`, `weight`, `align` for each
+     * wrapped line, spacing, transform, shadows), `maxWidth` replaces the
+     * 28-em cap (a percentage is of the safe area's width) and
+     * `minWidth`/`minHeight` widen the box; before, the text drew in the
+     * UI's first font, regular, from the box's start, at most 28 ems wide.
+     * Since API_MINOR 41 toasts also stack in the window less its safe
+     * area whatever `setViewport` moved the UI to that frame (before, in
+     * the last viewport set, so opening a screen in a panel's rectangle
+     * moved them). */
     style?: string | Style | readonly (string | Style)[];
   }
   export interface Toast {
@@ -10758,6 +17021,119 @@ declare module "starhermit:ui" {
    * default faces (`system-ui`, see `starhermit:draw`). A family never
    * added throws a TypeError. */
   export function setFont(font: { family?: string; weight?: FontWeight } | null): void;
+
+  // -- Retained subtrees (since API_MINOR 41, `RETAIN_MINOR`) ---------------
+  //
+  // A part of the UI that changes only now and then (a HUD page, a
+  // selection card, a sidebar of `starhermit:draw` items) need not run its
+  // script every frame. `retain(key, version, build)` runs `build` and
+  // records every `starhermit:ui` and `starhermit:draw` call it makes (the
+  // arguments as read, what each returned, the calls inside each
+  // container); on later frames it makes the same calls again natively,
+  // without calling `build`, while:
+  // - `version` (a number or a string the game changes whenever what
+  //   `build` shows changes) is the same;
+  // - the subtree is laid out where it was: the same container state (its
+  //   cursor, sizes and children before it), clip, scroll offset, viewport,
+  //   window size, UI scale and text size, theme, language, styles, tokens
+  //   and animations (`setStyles`, `setTokens`, `setAnimations`, `setTheme`
+  //   and `setFont` make it build again), fonts, contrast, and the `id`,
+  //   `style` or text tooltip chained onto its first widget;
+  // - the reads it made answer the same (`focused`, `capturingKeys`,
+  //   `pointerOver`, `pointerCaptured`, `preferences`, `viewport`,
+  //   `submitted`, and `back` with no Back waiting);
+  // - and no input this frame could make one of its calls return
+  //   otherwise (Input, below).
+  // A record replays once two builds in a row recorded the same calls, so
+  // a subtree builds on its first two frames, twice after each change, and
+  // every frame while it changes by itself (a scroll area gliding).
+  //
+  // The UI gets the same calls in the same order either way, so widget
+  // ids, layout, hover and press looks, focus rings, transitions and
+  // animations, tooltips, scrolling, the accessibility tree, play scripts'
+  // targets and the frame's call and item budgets are what issuing them
+  // gives. Retained and issued calls interleave freely: siblings before and
+  // after it, containers around it, retains inside retains (an inner key
+  // replays inside its outer's build, so a page key holding panel keys
+  // builds only the panel that changed), a retain inside a scroll area and
+  // scroll areas inside a retain. `retain` adds no container and no id
+  // scope: its calls are placed and named as if issued where it is.
+  //
+  // Input: `build` runs, and its widgets answer there as they always do
+  // (`if (ui.button("Buy")) buy()`), on every frame where an input could
+  // change what one of its calls returns: a press, release or secondary
+  // press on one of its rectangles (one between them, over none, replays), a drag that began on one, the wheel
+  // over one, keys, text or navigation while one of its widgets has focus
+  // or captures keys, an assistive technology's activation of one,
+  // NextTab or PreviousTab while it holds tabs, focus moving while it
+  // holds a scroll area, a scroll area of it still gliding, flung or
+  // dragged; any input at all while it holds a dialog, an open select or a
+  // custom `widget`, and for a custom widget also the pointer moving, a
+  // button or the focus changing. On the other frames nothing in it could
+  // return anything new, so it replays: no click, key or result is ever
+  // lost or delayed.
+  //
+  // Rectangles: a replay hands nothing back to the game, but each replayed
+  // call returns what it returned when recorded (else the subtree builds):
+  // rectangles, scroll offsets and results the build kept (`const r =
+  // ui.label(…)`, kept for a tooltip or a minimap) stay right, and
+  // `lastRect()` after the retain is its last widget's, as issued.
+  //
+  // The contract: what `build` shows follows from `version` and from what
+  // the UI returns it. Only `starhermit:ui` and `starhermit:draw` calls are
+  // recorded; anything else `build` does (changing game state, drawing
+  // into a canvas, playing a sound, reading input or the clock) happens
+  // only on the frames it runs. A tooltip builder (`tooltip: () => …`) and
+  // a custom widget's `draw` are the recorded build's functions, run live
+  // as the calls that took them run them. A replayed call that returns
+  // other than it did makes the next frame build.
+  //
+  // Lifetime and limits: a key not issued in a frame is let go of, with its
+  // record and the functions it holds. At most 4,096 keys are kept at
+  // once, and all records together hold at most 32 MiB (their calls,
+  // arguments, results and nested keys' records, counted in every key
+  // holding them); past them a key builds every frame, unkept (the console
+  // says so once), and so does a key holding a nested key not kept. A call
+  // given a string longer than 1,048,576 UTF-16 units (more than any
+  // recordable native reads) is made unkept, and a key that built more
+  // than 4,096 widgets builds every frame. `retainStats()` tells how
+  // many keys are kept and how often they built and replayed.
+  // A key issued twice in a frame, a key that is not a string, a version
+  // neither a number nor a string, and a tooltip builder chained onto
+  // `retain` or left last in `build` for no widget are TypeErrors.
+  //
+  // Fuel: a replay costs 4 instructions plus 1 for each call it makes again
+  // (nested ones included), the same every frame, where issuing spends 40
+  // to 80 on each call's options in script besides `build`'s own work;
+  // natives that charge for their work (an uncached text layout, a path
+  // not kept) charge as when issued. A frame that builds costs what
+  // issuing does, and recording it a little native time (a key whose
+  // version changes every frame records only every fourth build past its
+  // second, and replays from the third frame after it settles). The browser's
+  // engine records and replays the same way, with the same frames.
+  /** Records `build`'s calls and makes them again natively, without
+   * calling `build`, while `version`, the place it is laid out in and the
+   * input reaching it stay the same (see above). True on a frame `build`
+   * ran. Undefined for games declaring an older `engine.minor`. */
+  export const retain: ((key: string, version: number | string, build: () => void) => boolean) | undefined;
+  /** What `retain` keeps (both modules' keys, `ui.retain`'s and
+   * `draw.retain`'s): `keys` kept and of them `confirmed` (replaying when
+   * nothing reaches them), the `calls` and `bytes` their records hold
+   * (at most 32 MiB), and the `builds`, `replays` and `mismatches`
+   * (replays where a call returned other than recorded, so the next frame
+   * built) since the game started. Undefined for games declaring an older
+   * `engine.minor`. */
+  export const retainStats:
+    | (() => {
+        keys: number;
+        confirmed: number;
+        calls: number;
+        bytes: number;
+        builds: number;
+        replays: number;
+        mismatches: number;
+      })
+    | undefined;
 }
 
 // ===========================================================================
@@ -10861,6 +17237,42 @@ declare module "starhermit:audio" {
      * inverse distance, refDistance 1, maxDistance 10,000, rolloffFactor
      * 1, no cone); RangeError or `InvalidStateError` as there. */
     panner?: PannerAttributes;
+    /** Since API_MINOR 45 (`AUDIO_CLIP_FILTERS_MINOR`; ignored before):
+     * nodes of `context` (biquad, IIR, gain, stereo panner, panner,
+     * delay: any that takes an input) the sound passes through, in order,
+     * on its way to its bus, where the player's volumes and mute and the
+     * game's mute (`setMuted`) still apply after them. The nodes stay
+     * the game's and stay live: set or automate their parameters while it
+     * plays. `play` connects them to one another in order and the last to
+     * the bus (ordinary connections, which stay when the sound ends, so a
+     * chain shared by several sounds is one chain that sums them, and a
+     * node also connected elsewhere fans out as in Web Audio); the
+     * sound's own way into the first goes when it ends. An empty list
+     * plays through the graph straight to the bus, so `setFilters` can add
+     * some later. A node of an `OfflineAudioContext` is an
+     * `InvalidAccessError`; anything else that is not such a node (a
+     * source, a released node, one listed twice, more than 64) a
+     * TypeError (RangeError past 64), and a chain closing a cycle without
+     * a delay `NotSupportedError`, all before the sound plays. Each
+     * filtered sound takes one node of the graph's node bound while it
+     * plays (render cost 5), and starts on the mixer's next render
+     * quantum (at most 128 frames, 2.7 ms at 48 kHz, later than an
+     * unfiltered one; a `when` keeps its exact frame). Example:
+     *
+     *     const muffle = context.createBiquadFilter();
+     *     muffle.type = "lowpass";
+     *     muffle.frequency.value = 20000;
+     *     const music = stream("music/theme.ogg", { loop: true, filters: [muffle] });
+     *     // On pause, and back on resume: a 50 ms glide, no restart.
+     *     const setPaused = (paused: boolean) =>
+     *       muffle.frequency.setTargetAtTime(paused ? 900 : 20000, context.currentTime, 0.05);
+     *     const radio = context.createBiquadFilter();
+     *     radio.type = "bandpass";
+     *     radio.frequency.value = 1800;
+     *     radio.Q.value = 2;
+     *     play(voiceLine, { bus: "effects", filters: [radio] });
+     */
+    filters?: readonly AudioNode[];
   }
   /** A `PannerNode`'s attributes (Web Audio's `PannerOptions` but the
    * position and orientation). */
@@ -10911,6 +17323,14 @@ declare module "starhermit:audio" {
     /** Since API_MINOR 37: turns it (for its cone). */
     setOrientation(x: number, y: number, z: number): void;
     setOrientation(orientation: { readonly x: number; readonly y: number; readonly z: number }): void;
+    /** Since API_MINOR 45 (`AUDIO_CLIP_FILTERS_MINOR`; absent before):
+     * the chain it plays through from now on, as `filters` takes it
+     * (`null` or `[]`: straight to its bus). The change takes effect on
+     * one render quantum, without a gap; the old chain's nodes keep their
+     * connections and ring out their tails. Only for one played with
+     * `filters` (`[]` for none yet): another is a TypeError. Nothing once
+     * it ended. */
+    setFilters(filters: readonly AudioNode[] | null): void;
   }
   /** At most min(`engine.limits.voices`, 256) sounds at once and 1,024 audio
    * operations a frame (plays, a stream's opening, play and pause, and
@@ -11221,6 +17641,11 @@ declare module "starhermit:audio" {
     start?: number;
     /** Wait for `play()` (default false: it plays as soon as it can). */
     paused?: boolean;
+    /** Since API_MINOR 45 (`AUDIO_CLIP_FILTERS_MINOR`; ignored before):
+     * as `PlayOptions.filters` (see the example there): the stream's
+     * sound passes through these nodes, in order, to its bus. Its way
+     * into them lasts until `stop()`. */
+    filters?: readonly AudioNode[];
   }
   /** Music decoded as it plays (`stream`). */
   export class AudioStream {
@@ -11256,6 +17681,9 @@ declare module "starhermit:audio" {
      * never count against its audio operations. */
     fade(gain: number, seconds: number): void;
     setPan(pan: number | null): void;
+    /** Since API_MINOR 45: as `Sound.setFilters`, for a stream opened
+     * with `filters`; nothing once stopped. */
+    setFilters(filters: readonly AudioNode[] | null): void;
     /** Each change of `state`, heard as a frame begins. */
     onStateChange(listener: (state: StreamState) => void): Unsubscribe;
   }
@@ -11287,9 +17715,11 @@ declare module "starhermit:audio" {
   // the clock stands still (a browser's audio before the page's first
   // press), but events at different future times still fill the budget
   // meanwhile. Not supported: channel count settings (buffers are mono or
-  // stereo), wave shapers, convolvers, compressors, analysers, 3D panners
+  // stereo), wave shapers before API_MINOR 45 (`WaveShaperNode`),
+  // convolvers, compressors, analysers, channel splitters and mergers before
+  // API_MINOR 55 (`AUDIO_EFFECTS_MINOR`), 3D panners
   // and listeners before API_MINOR 37 (`PannerNode`, `context.listener`;
-  // HRTF renders as equal-power), IIR filters, channel splitters and mergers, worklets
+  // HRTF renders as equal-power), IIR filters before API_MINOR 41, worklets
   // and media nodes; offline contexts before API_MINOR 37
   // (`OfflineAudioContext`); `AudioParam.value` reads the last value set,
   // not the automation's progress.
@@ -11332,18 +17762,22 @@ declare module "starhermit:audio" {
     /** Fan-in sums; connecting twice does nothing. Into a source node is
      * `IndexSizeError`; a cycle not passing through a delay is
      * `NotSupportedError` (Web Audio would silence it instead). */
-    connect<T extends AudioNode | AudioBusNode>(destination: T): T;
+    connect<T extends AudioNode | AudioBusNode>(destination: T, output?: number, input?: number): T;
     /** Adds the output (down-mixed to mono) to a parameter's value. */
-    connect(destination: AudioParam): void;
-    /** All connections, or one; `InvalidAccessError` if not connected. */
-    disconnect(destination?: AudioNode | AudioParam | AudioBusNode): void;
+    connect(destination: AudioParam, output?: number): void;
+    /** All connections, or one; `InvalidAccessError` if not connected.
+     * Since API_MINOR 55 (`AUDIO_EFFECTS_MINOR`) `connect` and
+     * `disconnect` take a splitter's output and a merger's input
+     * (`IndexSizeError` for one the node does not have), and a number
+     * disconnects that output; before, both are ignored. */
+    disconnect(destination?: AudioNode | AudioParam | AudioBusNode | number, output?: number, input?: number): void;
     /** Disconnects the node and frees it now (non-standard): it stops
      * counting toward the graph's bounds and any later use throws
      * `InvalidStateError`. Without it, Web Audio's lifetime rules hold: a
      * source that ended is freed by itself, and any other node is freed
      * once nothing connects into it (or only freed nodes do) and the
      * script holds no reference to it (it was garbage collected). */
-    release(): void;
+    readonly release: () => void;
   }
   export abstract class AudioScheduledSourceNode extends AudioNode {
     /** Once (`InvalidStateError` twice). */
@@ -11385,6 +17819,125 @@ declare module "starhermit:audio" {
     /** Equal lengths, else `InvalidAccessError`. */
     getFrequencyResponse(frequencyHz: Float32Array, magResponse: Float32Array, phaseResponse: Float32Array): void;
   }
+  /** Since API_MINOR 41 (`IIR_FILTER_MINOR`; `createIIRFilter` throws a
+   * TypeError before): Web Audio's IIRFilterNode, a filter of fixed
+   * coefficients (`createIIRFilter(feedforward, feedback)`), each output
+   * Σ feedforward[k]·x[n−k] − Σ feedback[k]·y[n−k] (k ≥ 1) over
+   * feedback[0], worked in binary64 per channel: the same bits natively,
+   * in browsers and offline. A one-pole low-pass smoothing by `p` (0..1) is
+   * `createIIRFilter([1 - p], [1, -p])`, a DC blocker
+   * `createIIRFilter([1, -1], [1, -0.995])`. 1 to 20 coefficients each
+   * (`NotSupportedError`), finite (TypeError), not every feedforward one 0
+   * and feedback[0] not 0 (`InvalidStateError`). Like a biquad it rings on
+   * after its input stops (at most 30 s) and is charged a 20-tap filter's
+   * rendering cost whatever its length. */
+  export abstract class IIRFilterNode extends AudioNode {
+    /** Equal lengths, else `InvalidAccessError`; NaN outside 0..Nyquist. */
+    getFrequencyResponse(frequencyHz: Float32Array, magResponse: Float32Array, phaseResponse: Float32Array): void;
+  }
+  /** Since API_MINOR 45 (`WAVE_SHAPER_MINOR`; contexts have no
+   * `createWaveShaper` before): Web Audio's WaveShaperNode, a distortion
+   * mapping each sample x through `curve`: x in −1..1 spread across the
+   * curve's N points (v = (N − 1)(x + 1)/2), linearly between the two
+   * around v, the first or last value beyond the ends. Without a curve
+   * (null, the default) its input passes unchanged. A radio's crunch:
+   *
+   *     const crunch = context.createWaveShaper();
+   *     crunch.curve = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh(4 * (i / 512 - 1)));
+   *     crunch.oversample = "2x";
+   *     play(voiceLine, { filters: [radioBand, crunch] });
+   *
+   * Charged a biquad's rendering cost less a little (12) until it first
+   * oversamples, then 1,200 for good (four times oversampled, its worst).
+   */
+  export abstract class WaveShaperNode extends AudioNode {
+    /** A copy of the curve set (the array given is copied: changing it
+     * later changes nothing), or null. 2 to 65,536 values
+     * (`InvalidStateError` below, RangeError above), finite (TypeError);
+     * a curve can be set again at any time (as Chromium; the written Web
+     * Audio specification allows one). Its values count toward the
+     * context's 32 MiB of buffers while it is the curve. */
+    curve: Float32Array | null;
+    /** `"none"` (default), `"2x"` or `"4x"`: the curve applied at twice or
+     * four times the rate, so its harmonics above the rate's Nyquist do
+     * not fold back as aliases. Each 2x stage upsamples (each sample
+     * doubled, then a zero) and downsamples (every other output) through
+     * a 63-tap halfband lowpass (a windowed sinc, 64-point Blackman
+     * window: flat to 0.2% below 0.2 of the doubled rate, −79 dB from 0.3
+     * on), the same binary64 sums natively, offline and in browsers; it
+     * delays the sound by 31 samples of the doubled rate a stage. Another
+     * value is ignored, as Web Audio ignores an enumeration's unknown
+     * values. */
+    oversample: "none" | "2x" | "4x";
+  }
+  /** Since API_MINOR 55 (`AUDIO_EFFECTS_MINOR`; contexts have no
+   * `createConvolver` before): Web Audio's ConvolverNode, a reverb from an
+   * impulse response, without latency. Mono or stereo responses of at most
+   * 1,048,576 frames at the context's rate (about 22 s; RangeError), at
+   * another rate resampled to it. Charged 300 rendering units, and past
+   * 2,048 frames 900 more and 12 for each further 1,024 (a 2 s stereo hall
+   * about 2,300); its transforms count toward the 32 MiB of buffers (about
+   * twice the response's bytes) and its state toward the 32 MiB of delay
+   * lines. Setting `buffer` transforms the response then (charged by its
+   * frames): set it while loading, not in play. */
+  export abstract class ConvolverNode extends AudioNode {
+    /** Null (silence) by default. */
+    buffer: AudioBuffer | null;
+    /** Scales responses to an even loudness (the specification's scale;
+     * true by default); takes effect as `buffer` is next set. */
+    normalize: boolean;
+  }
+  /** Since API_MINOR 55 (`AUDIO_EFFECTS_MINOR`): Web Audio's
+   * DynamicsCompressorNode, with its 6 ms look-ahead (Chromium's curve and
+   * envelopes). Its parameters are k-rate. Charged 700 rendering units. */
+  export abstract class DynamicsCompressorNode extends AudioNode {
+    /** dB, default −24, −100..0. */
+    readonly threshold: AudioParam;
+    /** dB, default 30, 0..40. */
+    readonly knee: AudioParam;
+    /** Default 12, 1..20. */
+    readonly ratio: AudioParam;
+    /** Seconds, default 0.003, 0..1. */
+    readonly attack: AudioParam;
+    /** Seconds, default 0.25, 0..1: Web Audio's parameter, which called
+     * (`compressor.release()`) frees the node as every node's does. */
+    readonly release: AudioParam & (() => void);
+    /** The gain reduction in dB (0 or less), as the audio thread last
+     * reported it. */
+    readonly reduction: number;
+  }
+  /** Since API_MINOR 55 (`AUDIO_EFFECTS_MINOR`): Web Audio's AnalyserNode.
+   * Its input passes through; its last `fftSize` frames (down-mixed to
+   * mono) come back with the audio thread's reports, a few frames late (an
+   * offline context's as it completes). All of a context's analysers'
+   * windows hold at most 65,536 frames (RangeError). */
+  export abstract class AnalyserNode extends AudioNode {
+    /** A power of two from 32 to 32,768 (`IndexSizeError`), default 2,048. */
+    fftSize: number;
+    readonly frequencyBinCount: number;
+    /** Default −100 and −30 (`getByteFrequencyData`'s 0 and 255). */
+    minDecibels: number;
+    maxDecibels: number;
+    /** 0..1, default 0.8. */
+    smoothingTimeConstant: number;
+    getFloatTimeDomainData(array: Float32Array): void;
+    getByteTimeDomainData(array: Uint8Array | Uint8ClampedArray): void;
+    /** dB (a Blackman window's spectrum, smoothed over the last reads). */
+    getFloatFrequencyData(array: Float32Array): void;
+    getByteFrequencyData(array: Uint8Array | Uint8ClampedArray): void;
+  }
+  /** Since API_MINOR 55 (`AUDIO_EFFECTS_MINOR`): Web Audio's
+   * ChannelSplitterNode, each output one channel of its input
+   * (`splitter.connect(node, output)`). Signals are mono or stereo, so
+   * outputs after the second are silent. It counts as 3 nodes (4 with more
+   * than two outputs). */
+  export abstract class ChannelSplitterNode extends AudioNode {}
+  /** Since API_MINOR 55 (`AUDIO_EFFECTS_MINOR`): Web Audio's
+   * ChannelMergerNode: what connects into input 0 (down-mixed to mono)
+   * becomes the left channel, into input 1 the right
+   * (`node.connect(merger, 0, input)`); into a further one is
+   * `NotSupportedError`. It counts as 3 nodes. */
+  export abstract class ChannelMergerNode extends AudioNode {}
   export abstract class StereoPannerNode extends AudioNode {
     /** −1..1, default 0. */
     readonly pan: AudioParam;
@@ -11522,6 +18075,19 @@ declare module "starhermit:audio" {
     createGain(): GainNode;
     createOscillator(): OscillatorNode;
     createBiquadFilter(): BiquadFilterNode;
+    /** Since API_MINOR 41 (see `IIRFilterNode`). */
+    createIIRFilter(feedforward: Iterable<number>, feedback: Iterable<number>): IIRFilterNode;
+    /** Since API_MINOR 45 (see `WaveShaperNode`). */
+    createWaveShaper(): WaveShaperNode;
+    /** Since API_MINOR 55 (`AUDIO_EFFECTS_MINOR`; absent before), as the
+     * four below (see `ConvolverNode`). */
+    createConvolver(): ConvolverNode;
+    createDynamicsCompressor(): DynamicsCompressorNode;
+    createAnalyser(): AnalyserNode;
+    /** 1 to 32 outputs (`IndexSizeError`), 6 by default. */
+    createChannelSplitter(numberOfOutputs?: number): ChannelSplitterNode;
+    /** 1 to 32 inputs (`IndexSizeError`), 6 by default. */
+    createChannelMerger(numberOfInputs?: number): ChannelMergerNode;
     createStereoPanner(): StereoPannerNode;
     /** Since API_MINOR 37 (`SPATIAL_AUDIO_MINOR`; a TypeError before). */
     createPanner(): PannerNode;
@@ -11583,8 +18149,13 @@ declare module "starhermit:audio" {
    * at once that have not finished rendering (RangeError); a context gives
    * up its place as its render completes, so one context per stem rendered
    * in turn never reaches it. Finished contexts not yet collected: at most
-   * 256, holding no more than 16 graphs' budgets in all (RangeError). Each
-   * renders at most 8,388,608 samples (channels × length; RangeError). */
+   * 256, holding no more than 16 graphs' budgets in all (RangeError). The
+   * memory bound often comes first: a finished context keeps its graph's
+   * noise buffers, periodic waves, delay lines and automation until the
+   * script drops it and it is collected, so a game baking many stems can be
+   * refused well before 256 (one was at 244). Keep the rendered
+   * AudioBuffer or clip, not the context. Each renders at most 8,388,608
+   * samples (channels × length; RangeError). */
   export class OfflineAudioContext {
     #private;
     /** 1 or 2 channels, a length of at least one frame, 3–768 kHz (rounded
@@ -11611,6 +18182,19 @@ declare module "starhermit:audio" {
     createGain(): GainNode;
     createOscillator(): OscillatorNode;
     createBiquadFilter(): BiquadFilterNode;
+    /** Since API_MINOR 41 (see `IIRFilterNode`). */
+    createIIRFilter(feedforward: Iterable<number>, feedback: Iterable<number>): IIRFilterNode;
+    /** Since API_MINOR 45 (see `WaveShaperNode`). */
+    createWaveShaper(): WaveShaperNode;
+    /** Since API_MINOR 55 (`AUDIO_EFFECTS_MINOR`; absent before), as the
+     * four below (see `ConvolverNode`). */
+    createConvolver(): ConvolverNode;
+    createDynamicsCompressor(): DynamicsCompressorNode;
+    createAnalyser(): AnalyserNode;
+    /** 1 to 32 outputs (`IndexSizeError`), 6 by default. */
+    createChannelSplitter(numberOfOutputs?: number): ChannelSplitterNode;
+    /** 1 to 32 inputs (`IndexSizeError`), 6 by default. */
+    createChannelMerger(numberOfInputs?: number): ChannelMergerNode;
     createStereoPanner(): StereoPannerNode;
     /** Since API_MINOR 37 (`SPATIAL_AUDIO_MINOR`). */
     createPanner(): PannerNode;
@@ -11713,6 +18297,30 @@ declare module "starhermit:platform" {
   /** The signed-in player, or null for a local guest. */
   export function player(): Player | null;
   export function onPlayerChange(listener: (player: Player | null) => void): Unsubscribe;
+  /** A guest as the StarHermit client names them (since API_MINOR 46). */
+  export interface Guest {
+    /** 1 to 32 characters, trimmed, in Unicode NFC, without control,
+     * bidirectional formatting or line separator characters. */
+    readonly nickname: string;
+  }
+  /** Since API_MINOR 46 (`GUEST_NICKNAME_MINOR`; undefined before): the
+   * nickname the StarHermit client gave a signed-out player, as
+   * `{ nickname }` (frozen; the same object while it stays the same), or
+   * null: while a player is signed in (`player()` answers instead), for a
+   * guest the client named none (older clients, a run without the client,
+   * browsers, `--guest`), and without the `platform` capability. The
+   * runtime's own UI shows it too ("Guest: SwiftComet42" in Options).
+   * `player()` stays null for every guest.
+   *
+   * The client makes the nickname up and keeps it only on the player's
+   * machine: no account stands behind it, nothing verifies it, and other
+   * players may use the same one. Show it, but never use it as an identity:
+   * not to key saves or progress, not on leaderboards or in results (which
+   * are server-authoritative and take the signed-in player only), and not
+   * for authorization of any kind. */
+  export function guest(): Guest | null;
+  /** Since API_MINOR 46: as `starhermit:engine`'s. */
+  export const GUEST_NICKNAME_MINOR: number;
   /** What the platform launched the game for (since API_MINOR 9). */
   export interface LaunchContext {
     /** A game session to open at once: an invite the player accepted on
@@ -11739,6 +18347,16 @@ declare module "starhermit:platform" {
      * from its hello's `params` (a `starhermit://play/<slug>?key=value`
      * link); in development from `starhermit <game> --param key=value`. */
     readonly params?: Readonly<Record<string, string>>;
+    /** Since API_MINOR 51, for a game that declares `engine.drop_in=allies`
+     * (with the `platform` capability) and a signed-in player: the room
+     * the launch joins as an ally (a guild mate's game the player chose to
+     * drop into). Join it with `allies.join()`; the platform's one-use join
+     * ticket stays with the runtime and never reaches the game. In
+     * browsers it comes from the page's `#ally_room=` beside
+     * `#ally_ticket=` and `#game_token=` (taken out of the address before
+     * the game starts), from the StarHermit client from its hello's
+     * `allyJoin`. */
+    readonly allyRoomId?: string;
   }
   /** What the platform launched this run for, or null, since API_MINOR 9.
    * Read as the game starts and the same (frozen) object every call; a
@@ -11908,6 +18526,10 @@ declare module "starhermit:platform" {
     /** For `update`'s compare-and-set. */
     readonly revision: number;
     readonly metadata: JsonValue;
+    /** Since API_MINOR 51: allies may drop in (the platform's presence
+     * shows the room to the host's guild as one to join); false when the
+     * platform does not say. Undefined for older games. */
+    readonly alliesMayJoin?: boolean;
   }
   export interface NewRoom {
     /** 1–2. */
@@ -11917,6 +18539,11 @@ declare module "starhermit:platform" {
     name?: string;
     isVisible?: boolean;
     joinInProgress?: boolean;
+    /** Since API_MINOR 51: allies may drop in (a guild mate of the host,
+     * with the platform's join ticket), running or not. Defaults to the
+     * manifest's `engine.drop_in` (true for `allies`); a TypeError when
+     * not a boolean. Older games' rooms send none. */
+    alliesMayJoin?: boolean;
     aiPlayers?: number;
     backfillAfterSeconds?: number;
     /** How many of the seats still empty when the match starts become AI
@@ -11981,6 +18608,78 @@ declare module "starhermit:platform" {
     roster: (room: Room) => void;
     result: (result: JsonValue) => void;
     presence: (userId: string, online: boolean) => void;
+    /** Since API_MINOR 51: an ally dropped into the room (after the roster
+     * that seats them). The platform says so, for the join ticket it
+     * issued; no client can claim it (a guest's `control` frames never
+     * are this event). Put `ally.participantId` on the side of
+     * `ally.alliedWithUserId` and spawn them in progress. */
+    allyJoined: (ally: Ally) => void;
+    /** Since API_MINOR 51: an ally left the room. */
+    allyLeft: (ally: Ally) => void;
+    /** Since API_MINOR 52: an AI crew member took a seat in the room
+     * (after the roster that seats it), anyone's: the platform marks the
+     * seat (`isCrew`, `crewOwnerId`), never a client. Put it on its
+     * owner's side. */
+    crewJoined: (crew: CrewMember) => void;
+    /** Since API_MINOR 52: an AI crew member left (its owner left, the
+     * owner's runner took it out, or the owner's game dismissed it). */
+    crewLeft: (crew: CrewMember) => void;
+  }
+  /** An AI crew member's seat in a room, as the platform marks it (since
+   * API_MINOR 52). */
+  export interface CrewMember {
+    /** The seat: its `participants` entry's `id`. */
+    readonly participantId: string;
+    /** The crew member's own user (a shadow user that never signs in). */
+    readonly userId: string;
+    /** The player whose crew it is. */
+    readonly crewOwnerId: string;
+    /** The name to show ("Name (crew of Owner)"). */
+    readonly nickname: string;
+  }
+  /** One of this player's crew seats (since API_MINOR 52): a `CrewMember`
+   * whose `crewOwnerId` is the player. */
+  export interface AgentSeat extends CrewMember {}
+  /** An action a crew seat may take: a name, what it does (for the
+   * model), and its arguments' JSON Schema. */
+  export interface AgentTool {
+    /** 1 to 64 of a-z, 0-9 and `_`, a letter first; unique in the list. */
+    name: string;
+    /** At most 1,024 characters. */
+    description?: string;
+    /** An object schema (`type: "object"`, at most 4 KiB of JSON). The
+     * runtime checks `type`, `properties`, `required`,
+     * `additionalProperties`, `enum`, `minimum` / `maximum`, `minLength` /
+     * `maxLength`, `items` and `minItems` / `maxItems` before the game
+     * hears an action; the rest is the game's to check. */
+    parameters?: { type: "object"; [keyword: string]: JsonValue };
+    /** The tool's own pace (actions a second, above 0, at most 4): lower
+     * than the runtime's 4 a second for the seat. */
+    perSecond?: number;
+  }
+  /** A crew seat's action, checked against its tool and paced. */
+  export interface AgentAction {
+    readonly participantId: string;
+    readonly tool: string;
+    readonly args: { readonly [name: string]: JsonValue };
+    /** The runner's id for this action's answer. */
+    readonly call: string;
+  }
+  /** What an action listener returns (or resolves to): `undefined` or
+   * `true` accepts, a string accepts with that message, `false` refuses,
+   * `{ ok, message }` says both. Throwing refuses with the error's
+   * message. */
+  export type AgentAnswer = undefined | boolean | string | { ok: boolean; message?: string };
+  /** An ally in a room, as the platform names them (since API_MINOR 51). */
+  export interface Ally {
+    /** The ally's seat: their `participants` entry's `id`. */
+    readonly participantId: string;
+    readonly userId: string;
+    /** The member whose game the ally joined (the guild mate they are
+     * allied with). */
+    readonly alliedWithUserId: string;
+    /** The guild, when the platform names one. */
+    readonly guildId: string | null;
   }
   /** The room's realtime socket. */
   export class RoomSocket {
@@ -12047,7 +18746,9 @@ declare module "starhermit:platform" {
      * `server_starting`, as `joinByCode` does. */
     quickJoin(options?: { teamCount?: number; seatsPerTeam?: number; metadata?: JsonValue; includeInProgress?: boolean }): Promise<Room | null>;
     /** Compare-and-set on `expectedRevision` (`conflict` when stale). */
-    update(roomId: string, changes: Partial<Pick<NewRoom, "name" | "isVisible" | "joinInProgress" | "metadata">>, expectedRevision: number): Promise<Room>;
+    /** `alliesMayJoin` among the changes since API_MINOR 51 (the host
+     * opens or closes the room to allies). */
+    update(roomId: string, changes: Partial<Pick<NewRoom, "name" | "isVisible" | "joinInProgress" | "alliesMayJoin" | "metadata">>, expectedRevision: number): Promise<Room>;
     /** Host only. */
     open(roomId: string): Promise<Room>;
     /** Host only; idempotent; while the game server wakes it rejects
@@ -12070,6 +18771,87 @@ declare module "starhermit:platform" {
      * unchanged. Hidden from other guests, never from the host: what no
      * client may see belongs in a server-run match. */
     connect(roomId: string, options?: { targeted?: boolean }): RoomSocket;
+  };
+  /** Since API_MINOR 51: as `starhermit:engine`'s. */
+  export const ALLY_DROP_IN_MINOR: number;
+  /** Allied drop-in (since API_MINOR 51; undefined before): a guild mate
+   * of a room's host drops into the game as an ally, when the game
+   * declares `engine.drop_in=allies` and the room `alliesMayJoin`. Who is
+   * an ally is the platform's word (for the one-use join ticket the guild
+   * service issued), never a client's: the join's answer and the room's
+   * `allyJoined` / `allyLeft` events carry it. */
+  export const allies: {
+    /** The room this run was launched to join as an ally
+     * (`launchContext().allyRoomId`), or null. */
+    launchRoom(): string | null;
+    /** Joins the launch's room as an ally with the ticket the launch
+     * brought (the runtime sends it; the game never sees it), once: the
+     * room (frozen) and the ally the player now is in it. Then connect to
+     * the room (`rooms.connect`) as any member. Rejects `not-found` (code
+     * `no_ally_launch`) without an ally launch or after a join, and with
+     * the platform's refusal otherwise (`forbidden`: code
+     * `ally_ticket_invalid` or `allies_not_allowed`; `conflict`:
+     * `room_full`, `active-room-elsewhere`): the ticket is spent either
+     * way, so play on alone or go back to the StarHermit client. A
+     * `NotAllowedError` without `engine.drop_in=allies`. */
+    join(): Promise<{ readonly room: Room; readonly ally: Ally }>;
+  };
+  /** Since API_MINOR 52: as `starhermit:engine`'s. */
+  export const AGENTS_MINOR: number;
+  /** The agent interface for AI crew (since API_MINOR 52; undefined
+   * before). A player owns AI crew members that join the player's rooms
+   * as allies; a game declaring `engine.agents=allies` lets up to
+   * `engine.agents.max` of them sit beside the player, and drives them
+   * through named tools as it would players' inputs. The crew runs
+   * elsewhere (the StarHermit client's local model, or the platform's
+   * hosted runner) and reaches the game only through this interface: the
+   * game simulates as always, publishes what each seat sees, and checks
+   * each action. Who is crew is the platform's word (its seats' marks).
+   * Without the manifest's key every method but `seats` throws (or
+   * rejects) `NotAllowedError`. */
+  export const agents: {
+    /** `engine.agents.max` (1 to 3); 0 without `engine.agents=allies`.
+     * From host API 1.54 (`CREW_MAX_CAP_MINOR`), caps both runner offers
+     * (refused past it rather than waiting) and the player's crew voice
+     * talkers. */
+    readonly maxPerPlayer: number;
+    /** Takes the player's crew into a room the player sits in: the
+     * platform seats each on the player's team where it has room (running
+     * or not), and `seats()` and the room socket's `crewJoined` follow.
+     * A crew member offered later joins too, until `dismissCrew` or the
+     * player leaves the room. From host API 1.54 (`CREW_MAX_CAP_MINOR`),
+     * seats (local and hosted together) and runner offers are held to
+     * `maxPerPlayer`. Another room than the last (or one after
+     * `dismissCrew`) at most once a second (burst 2): past it the call
+     * fails; the same room again is free. */
+    seatCrew(roomId: string): Promise<void>;
+    /** The player's crew leave the room. */
+    dismissCrew(): Promise<void>;
+    /** The player's crew seats now (frozen). */
+    seats(): readonly AgentSeat[];
+    /** The seats changed. */
+    onSeats(listener: (seats: readonly AgentSeat[]) => void): Unsubscribe;
+    /** The actions every seat may take, or one seat's own (at most 32
+     * tools, 32 KiB of JSON): the runner gets them as the model's tools.
+     * At most 2 a second (burst 4): false when it does not go, or for a
+     * `participantId` that is not one of the player's seats. */
+    setTools(tools: readonly AgentTool[], participantId?: string): boolean;
+    /** What a seat sees now: `state` (at most 16 KiB of JSON) for the
+     * runner and `summary` (at most 2,000 characters) for its model. At
+     * most 4 a second a seat (burst 8): false when it does not go, or for
+     * a seat that is not one of the player's. */
+    observe(participantId: string, observation: { state?: JsonValue; summary: string }): boolean;
+    /** A seat's action, after the runtime checked its tool, its arguments
+     * against the tool's schema, its pace (4 a second a seat, burst 8,
+     * and the tool's `perSecond`) and at most 16 waiting for an answer.
+     * The first listener that answers settles it; none answering accepts.
+     * The game validates it by its own rules, as any player's input. */
+    onAction(listener: (action: AgentAction) => AgentAnswer | Promise<AgentAnswer>): Unsubscribe;
+    /** Answers a waiting action now, as a listener's return value would
+     * (for a listener that cannot return one, such as a WebAssembly
+     * game's callback): false when it is not waiting (answered already,
+     * or its seat is gone). */
+    answer(action: { readonly participantId: string; readonly call: string }, ok: boolean, message?: string): boolean;
   };
 
   // -- Sessions, matchmaking and the game socket -------------------------------------
@@ -12410,6 +19192,15 @@ declare module "starhermit:platform" {
     /** 0–2, this player's own setting for them. */
     readonly volume: number;
     readonly locallyMuted: boolean;
+    /** Host API 1.52 (`CREW_VOICE_MINOR`; absent for older games): a
+     * synthetic talker, an AI crew member, whose `userId` is
+     * `"<ownerUserId>/crew/<crew id>"`. Show it as AI. Its `muted` and
+     * `serverMuted` are its owner's (it speaks through their
+     * connection). */
+    readonly ai?: boolean;
+    /** Host API 1.52: the player whose connection carries this crew
+     * talker; null for a player. */
+    readonly ownerUserId?: string | null;
   }
   export interface VoiceStatus {
     readonly connection: VoiceConnection;
@@ -12888,6 +19679,419 @@ declare module "starhermit:world" {
 }
 
 // ===========================================================================
+declare module "starhermit:physics" {
+  // The engine's 3D rigid-body world (since API_MINOR 40; older games cannot
+  // import it; spec/physics-and-particles.html). It runs natively in the
+  // engine (starhermit-physics-3d), and the same code, compiled to
+  // WebAssembly, runs it in browsers: with only IEEE 754 basic operations
+  // and the engine's own math functions, the same calls give bit-identical
+  // worlds on every platform, so lockstep multiplayer games can step it.
+  // An engine extension: three.js has no physics.
+  //
+  // Units are metres, kilograms and seconds; +Y is up by convention only
+  // (gravity and the character controller's `up` say which way). Every
+  // position and translation must be within 1,000,000 m of the origin on
+  // each axis, speeds, forces and impulses within 1e9: anything else, and
+  // any NaN, throws a RangeError before the world changes. Native work is
+  // charged to the call's fuel in proportion to what it did.
+  //
+  // Step the world from onFixedUpdate and place objects from onRender:
+  //
+  //   const world = new PhysicsWorld();
+  //   world.createCollider({ shape: { type: "trimesh", geometry: level.geometry } });
+  //   const crate = world.createBody({ position: [0, 5, 0], object: crateMesh });
+  //   world.createCollider({ shape: { type: "box", halfExtents: [0.5, 0.5, 0.5] } }, crate);
+  //   onFixedUpdate((dt) => world.step(dt));
+  //   onRender((alpha) => world.sync(alpha));
+
+  /** A vector: anything with x, y and z (a Vector3) or [x, y, z]. */
+  export type VectorLike = { x: number; y: number; z: number } | ArrayLike<number>;
+  /** A rotation: anything with x, y, z and w (a Quaternion) or [x, y, z, w]. */
+  export type QuaternionLike = { x: number; y: number; z: number; w: number } | ArrayLike<number>;
+  export interface Vec3 {
+    x: number;
+    y: number;
+    z: number;
+  }
+  export interface Quat {
+    x: number;
+    y: number;
+    z: number;
+    w: number;
+  }
+  /** What a mesh or hull reads its vertices from: a BufferGeometry (its
+   * position attribute, and its index when it has one). */
+  export interface GeometryLike {
+    getAttribute?(name: string): any;
+    attributes?: { position?: any };
+    index?: { array: ArrayLike<number>; count?: number } | null;
+  }
+  /** What `PhysicsWorld.sync` moves: an Object3D (position and quaternion
+   * in its parent's space, which should be the world's). */
+  export interface ObjectLike {
+    position: { set(x: number, y: number, z: number): unknown };
+    quaternion: { set(x: number, y: number, z: number, w: number): unknown };
+  }
+
+  /** A shape's description. Convex shapes (sphere, box, capsule, cylinder,
+   * cone, convexHull, triangle) go on any body and in casts and overlaps;
+   * trimesh, heightfield and plane only on static or kinematic bodies, and
+   * they collide with convex shapes (not with each other).
+   * - `capsule`: a segment of `halfHeight` each way along local Y, rounded
+   *   by `radius`.
+   * - `cylinder`, `cone`: hulls of `segments` (3 to 128, default 24) points
+   *   round local Y, `halfHeight` each way (a cone's apex at +halfHeight).
+   * - `convexHull`: the hull of `points` (x, y, z triples) or of a
+   *   geometry's vertices, optionally `scale`d; at most 512 points feed it,
+   *   those furthest out along 256 directions first (up to 1,048,576 in).
+   * - `trimesh`: two-sided triangles from `vertices` and `indices` (none:
+   *   each three vertices a triangle) or a geometry; equal positions are
+   *   welded, triangles without area dropped, and edges between nearly
+   *   coplanar triangles are smoothed so things slide across seams. Up to
+   *   1,048,576 vertices and triangles.
+   * - `heightfield`: `rows` x `columns` heights (row by row, rows along Z),
+   *   spanning `size` centred on the collider (2 to 16,384 a side, at most
+   *   4,194,304 heights); each cell split from its (column, row) corner to
+   *   (column + 1, row + 1); solid below its surface.
+   * - `plane`: the half-space below the collider's local XZ plane.
+   * - `triangle`: one two-sided triangle. */
+  export type ShapeDesc =
+    | { type: "sphere"; radius: number }
+    | { type: "box"; halfExtents: VectorLike }
+    | { type: "capsule"; halfHeight: number; radius: number }
+    | { type: "cylinder" | "cone"; halfHeight: number; radius: number; segments?: number }
+    | { type: "convexHull"; points?: ArrayLike<number>; geometry?: GeometryLike; scale?: VectorLike }
+    | {
+        type: "trimesh";
+        vertices?: ArrayLike<number>;
+        indices?: ArrayLike<number> | null;
+        geometry?: GeometryLike;
+        scale?: VectorLike;
+      }
+    | { type: "heightfield"; rows: number; columns: number; heights: ArrayLike<number>; size: { x: number; z: number } }
+    | { type: "plane" }
+    | { type: "triangle"; a: VectorLike; b: VectorLike; c: VectorLike };
+
+  /** A built shape: build a mesh once and share it among colliders (and
+   * worlds). Released when no longer referenced (and no collider uses it). */
+  export class Shape {
+    constructor(desc: ShapeDesc);
+    readonly type: ShapeDesc["type"];
+    /** What was built: a mesh's triangles and welded vertices, a hull's
+     * faces and points, a heightfield's rows and columns; native bytes. */
+    readonly info: { count: number; vertices: number; bytes: number };
+  }
+  export function createShape(desc: ShapeDesc): Shape;
+
+  export type BodyType = "dynamic" | "static" | "kinematic";
+  export interface BodyDesc {
+    /** Default "dynamic". Kinematic bodies move where they are told
+     * (`setNextKinematicPose`) and push dynamic ones. */
+    type?: BodyType;
+    position?: VectorLike;
+    quaternion?: QuaternionLike;
+    linearVelocity?: VectorLike;
+    angularVelocity?: VectorLike;
+    /** Default 1. */
+    gravityScale?: number;
+    linearDamping?: number;
+    angularDamping?: number;
+    /** Default true: still bodies (and their touching neighbours) sleep. */
+    canSleep?: boolean;
+    /** Continuous collision: swept against static and kinematic colliders
+     * so it cannot pass through thin walls. */
+    ccd?: boolean;
+    userData?: unknown;
+    /** Placed by `PhysicsWorld.sync`. */
+    object?: ObjectLike | null;
+  }
+  export interface ColliderDesc {
+    shape: Shape | ShapeDesc;
+    /** On the body, in its frame. */
+    position?: VectorLike;
+    quaternion?: QuaternionLike;
+    /** kg/m³, default 1 (dynamic bodies' mass and inertia). */
+    density?: number;
+    /** Default 0.5; a contact uses the geometric mean of both. */
+    friction?: number;
+    /** 0 to 1, default 0; a contact uses the larger. */
+    restitution?: number;
+    /** Reports touches (events) without pushing. */
+    sensor?: boolean;
+    /** Two colliders collide when each one's category shares a bit with
+     * the other's mask (defaults: category 1, mask 0xffffffff). */
+    collisionGroups?: { category?: number; mask?: number };
+    userData?: unknown;
+  }
+  export interface QueryFilter {
+    /** Only colliders whose category shares a bit with this (default all). */
+    groups?: number;
+    /** Default false. */
+    includeSensors?: boolean;
+    exclude?: RigidBody | null;
+  }
+
+  export class RigidBody {
+    private constructor();
+    readonly world: PhysicsWorld;
+    readonly id: number;
+    readonly type: BodyType;
+    userData: unknown;
+    /** Placed at this body's interpolated pose by `world.sync`. */
+    object: ObjectLike | null;
+    readonly position: Vec3;
+    readonly quaternion: Quat;
+    readonly linearVelocity: Vec3;
+    readonly angularVelocity: Vec3;
+    readonly isSleeping: boolean;
+    /** From its colliders' densities (dynamic bodies; 0 otherwise). */
+    readonly mass: number;
+    /** In the body's frame. */
+    readonly centerOfMass: Vec3;
+    readonly colliders: readonly Collider[];
+    /** Removed from its world (or the world disposed): its members throw. */
+    readonly removed: boolean;
+    /** Teleports (nothing is swept, and sync does not interpolate from the
+     * old place). */
+    setPosition(position: VectorLike, quaternion?: QuaternionLike): void;
+    setQuaternion(quaternion: QuaternionLike): void;
+    setLinearVelocity(velocity: VectorLike): void;
+    setAngularVelocity(velocity: VectorLike): void;
+    /** Kinematic bodies: arrive exactly at this pose by the end of the next
+     * step, pushing what is in the way, then stay. */
+    setNextKinematicPose(position: VectorLike, quaternion?: QuaternionLike): void;
+    /** Dynamic bodies: an impulse (N·s) at a world point (else the centre
+     * of mass). */
+    applyImpulse(impulse: VectorLike, point?: VectorLike): void;
+    /** Dynamic bodies: a force (N) through the next step. */
+    applyForce(force: VectorLike, point?: VectorLike): void;
+    wakeUp(): void;
+  }
+  export class Collider {
+    private constructor();
+    readonly world: PhysicsWorld;
+    readonly id: number;
+    readonly body: RigidBody;
+    readonly shape: Shape;
+    readonly sensor: boolean;
+    userData: unknown;
+  }
+
+  /** - fixed: the bodies keep their relative pose.
+   * - ball: the anchors meet; rotation is free.
+   * - hinge: rotation only about `axis` (in A's frame; default Z), with
+   *   optional `limits` (radians within ±π) and `motor`.
+   * - slider: B's anchor moves along `axis` (default X) only, rotation
+   *   locked; `limits` in metres, `motor`.
+   * - distance: the anchors stay `length` apart.
+   * - rope: between `minLength` (default 0) and `maxLength`.
+   * - spring: soft toward `length`, `frequency` Hz (default 2),
+   *   `dampingRatio` (default 0.5).
+   * - coneTwist: a ball whose `axis` (default Y) stays within `swing`
+   *   radians and twists within `twist` (default ±π). */
+  export type JointType = "fixed" | "ball" | "hinge" | "slider" | "distance" | "rope" | "spring" | "coneTwist";
+  export interface JointDesc {
+    type: JointType;
+    bodyA: RigidBody;
+    bodyB: RigidBody;
+    /** In each body's frame (default their origins). */
+    anchorA?: VectorLike;
+    anchorB?: VectorLike;
+    axis?: VectorLike;
+    limits?: [number, number] | null;
+    motor?: { speed: number; maxForce: number } | null;
+    length?: number;
+    minLength?: number;
+    maxLength?: number;
+    frequency?: number;
+    dampingRatio?: number;
+    swing?: number;
+    twist?: [number, number];
+    /** Default false: jointed bodies do not collide with each other. */
+    collideConnected?: boolean;
+    /** Breaks (and is removed) after a step whose reaction exceeds these
+     * (default Infinity). */
+    breakForce?: number;
+    breakTorque?: number;
+    userData?: unknown;
+  }
+  export class Joint {
+    private constructor();
+    readonly world: PhysicsWorld;
+    readonly id: number;
+    readonly type: JointType;
+    readonly bodyA: RigidBody;
+    readonly bodyB: RigidBody;
+    userData: unknown;
+    /** Hinges and sliders; null turns the motor off. */
+    setMotor(motor: { speed: number; maxForce: number } | null): void;
+    /** The force and torque it applied in the last step. */
+    readonly reaction: { force: Vec3; torque: Vec3 };
+  }
+
+  /** A touch between two colliders that began or ended in the last step
+   * (contacts within the solver's slop count as touching). */
+  export interface CollisionEvent {
+    type: "begin" | "end";
+    sensor: boolean;
+    colliderA: Collider;
+    colliderB: Collider;
+    bodyA: RigidBody;
+    bodyB: RigidBody;
+  }
+  export interface JointBreak {
+    joint: Joint;
+    force: number;
+    torque: number;
+  }
+  export interface RayHit {
+    collider: Collider;
+    body: RigidBody;
+    /** Of the segment, 0 to 1 (0 when it starts inside a solid). */
+    fraction: number;
+    distance: number;
+    point: Vec3;
+    /** Facing the ray (meshes are two-sided). */
+    normal: Vec3;
+  }
+  export interface ShapeHit {
+    collider: Collider;
+    body: RigidBody;
+    /** Of the translation, before contact. */
+    fraction: number;
+    /** From the cast shape toward the collider hit. */
+    normal: Vec3;
+  }
+
+  export interface WorldOptions {
+    /** Default (0, -9.81, 0). */
+    gravity?: VectorLike;
+    /** Defaults 1024, 2048 and 1024; at most 8192, 16384 and 8192. */
+    maxBodies?: number;
+    maxColliders?: number;
+    maxJoints?: number;
+    /** Defaults 10 (1 to 64) and 4 (0 to 64). */
+    velocityIterations?: number;
+    positionIterations?: number;
+    /** Default true. */
+    sleeping?: boolean;
+    /** `step()`'s seconds when given none: default 1/60, at most 0.1. */
+    timestep?: number;
+  }
+
+  /** A world (a game holds at most 16 at once; dispose of one, or drop
+   * every reference, to make room). */
+  export class PhysicsWorld {
+    constructor(options?: WorldOptions);
+    timestep: number;
+    gravity: VectorLike;
+    readonly bodies: readonly RigidBody[];
+    readonly colliders: readonly Collider[];
+    readonly joints: readonly Joint[];
+    /** Contacts the last step solved. */
+    readonly contactCount: number;
+    createBody(desc?: BodyDesc): RigidBody;
+    /** With its colliders and joints. */
+    removeBody(body: RigidBody): void;
+    /** On `body`, or on the world's own static body when none is given. */
+    createCollider(desc: ColliderDesc, body?: RigidBody): Collider;
+    removeCollider(collider: Collider): void;
+    createJoint(desc: JointDesc): Joint;
+    removeJoint(joint: Joint): void;
+    /** One fixed step of `seconds` (default `timestep`; more than 0, at
+     * most 0.1). Call it from onFixedUpdate. */
+    step(seconds?: number): void;
+    /** The last step's touches that began and ended. */
+    readonly events: readonly CollisionEvent[];
+    /** Joints the last step broke (and removed). */
+    readonly jointBreaks: readonly JointBreak[];
+    castRay(from: VectorLike, to: VectorLike, filter?: QueryFilter): RayHit | null;
+    /** A convex shape moved by `translation` from a pose. */
+    castShape(
+      shape: Shape | ShapeDesc,
+      position: VectorLike,
+      quaternion: QuaternionLike | null | undefined,
+      translation: VectorLike,
+      filter?: QueryFilter,
+    ): ShapeHit | null;
+    /** The colliders a convex shape at a pose overlaps, in creation order. */
+    intersectShape(
+      shape: Shape | ShapeDesc,
+      position: VectorLike,
+      quaternion?: QuaternionLike | null,
+      filter?: QueryFilter,
+    ): Collider[];
+    createCharacterController(options?: CharacterOptions): CharacterController;
+    /** Places every body's `object` at its pose `alpha` (0 to 1, default
+     * 1) of the way through the last step: pass onRender's interpolation
+     * for motion that is smooth at any frame rate. */
+    sync(alpha?: number): void;
+    /** Releases it now: every member of it throws afterwards. */
+    dispose(): void;
+  }
+
+  export interface CharacterOptions {
+    /** Default (0, 1, 0). */
+    up?: VectorLike;
+    /** The gap kept from everything (default 0.02 m, at most 1). */
+    offset?: number;
+    /** Slide along what it hits (default true). */
+    slide?: boolean;
+    /** Radians: the steepest slope walked up (default π/4). */
+    maxSlopeClimbAngle?: number;
+    /** Radians: slopes gentler than this hold it still (default 50°). */
+    minSlopeSlideAngle?: number;
+    /** Steps up ledges up to `maxHeight` (default 0.35 m) with at least
+     * `minWidth` (default 0.1 m) on top; null turns it off. */
+    autostep?: { maxHeight?: number; minWidth?: number; includeDynamicBodies?: boolean } | null;
+    /** Down to the ground it walked off, this far (default 0.2 m); null
+     * turns it off. */
+    snapToGround?: number | null;
+    /** Kilograms: pushes dynamic bodies it walks into (default null: they
+     * only block it). */
+    pushMass?: number | null;
+    /** Hits one move slides off at most (1 to 32, default 8). */
+    maxIterations?: number;
+  }
+  export interface CharacterMove {
+    /** What the collider can move this step. */
+    translation: Vec3;
+    /** It ends on walkable ground. */
+    grounded: boolean;
+    /** It slid down a slope too steep to stand on. */
+    slidingDownSlope: boolean;
+    /** What it ran into (each once, at most 16); normals face it. */
+    collisions: { collider: Collider; normal: Vec3 }[];
+  }
+  /** A kinematic character controller (as Rapier's, which Solstice uses):
+   * moves a convex collider through the world, keeping `offset` from
+   * everything, sliding along walls, climbing slopes and steps, snapping
+   * to the ground, optionally pushing dynamic bodies. The game keeps its
+   * own vertical speed (gravity, jumps) and passes the step's motion. */
+  export class CharacterController {
+    private constructor();
+    readonly world: PhysicsWorld;
+    up: Vec3;
+    offset: number;
+    slide: boolean;
+    maxSlopeClimbAngle: number;
+    minSlopeSlideAngle: number;
+    autostep: { maxHeight: number; minWidth: number; includeDynamicBodies: boolean } | null;
+    snapToGround: number | null;
+    pushMass: number | null;
+    maxIterations: number;
+    /** The move `desired` (metres this step) allows; a kinematic body's
+     * next pose follows it unless `apply` is false. `seconds` (default the
+     * world's timestep) sets pushes' speeds. */
+    move(
+      collider: Collider,
+      desired: VectorLike,
+      options?: { filter?: QueryFilter; seconds?: number; apply?: boolean },
+    ): CharacterMove;
+  }
+}
+
+// ===========================================================================
 declare module "starhermit:script" {
   import type { JsonValue, Unsubscribe } from "starhermit:engine";
   import type { RoomSocketState } from "starhermit:platform";
@@ -13334,4 +20538,2338 @@ declare module "starhermit:script" {
    * refuses `createSession` fails the authority (an
    * `error`, then `stopped` with `"failed"`). */
   export function authority(path: string, options: AuthorityOptions): Authority;
+}
+
+// ===========================================================================
+/** Since API_MINOR 40 (`GPU_PARTICLES_MINOR`; importing it in an older game
+ * throws a TypeError): ENGINE EXTENSION (three.js has no particle system).
+ * GPU-state particle emitters for effects that only show, and Solstice's
+ * `.particles` effect text. */
+declare module "starhermit:particles" {
+  import type { Object3D, Group, PointsMaterial, Vector3, ParticleEmitterOptions, ParticleVector, ParticleBurstOptions, Texture } from "starhermit:scene";
+  /** The most particles one GPU emitter holds (a 1024 × 1024 state). */
+  export const MAX_GPU_CAPACITY: 1048576;
+  /** The most a game's GPU emitters hold together, before the graphics
+   * level's budget (`levelSettings().particles` × 16) lowers it. */
+  export const MAX_GPU_PARTICLES: 4194304;
+  /** A GPU emitter's particles on the CPU fallback by default (at most). */
+  export const CPU_FALLBACK_CAPACITY: 4096;
+  /** Where a GPU emitter's particles live: "float" (RGBA32F targets),
+   * "half" (RGBA16F where the device renders no 32-bit floats: positions
+   * to about a thousandth of their distance from the origin, ages dithered
+   * so they keep advancing), "cpu" (no float targets: the fallback below;
+   * also with `STARHERMIT_CPU_PARTICLES` natively and a development page's
+   * `?cpu-particles`, a check of it) or "pending" (until the runtime knows
+   * the device, the first frame or two; settings and bursts wait). */
+  export type GPUParticleTier = "float" | "half" | "cpu" | "pending";
+  /** Collision with the scene's depth: the last frame's
+   * `renderer.sceneDepth` seen from that frame's camera (perspective
+   * cameras; GPU tiers only, the CPU fallback has no depth). A particle
+   * that moved up to `thickness` (default 0.5) behind the surface meets it
+   * there, its normal from the depth's slope; the depth is looked up at
+   * four points along each step's path, so a fast particle or a slow
+   * frame's long step does not pass through a surface. The scene's depth is drawn
+   * for frames whose objects sample it (here the emitter's draw, once its
+   * program is ready, a frame or more after it is made): until then a
+   * frame reads whatever depth was drawn last. */
+  export interface ParticleDepthCollision {
+    /** "bounce" (default), "clamp", "stick" or "kill". */
+    response?: "bounce" | "clamp" | "stick" | "kill";
+    /** Default 0.3. */
+    restitution?: number;
+    /** Default 0.2. */
+    friction?: number;
+    thickness?: number;
+  }
+  export interface GPUParticleEmitterOptions extends ParticleEmitterOptions {
+    /** 1 to 1,048,576 (default 4,096), lowered to the level's budget left
+     * (`heldCapacity`). */
+    capacity?: number;
+    /** Its `color`, `map`, `size` (world units across), `opacity`,
+     * `transparent`, `blending`, depth and fog are the particles'. */
+    material?: PointsMaterial;
+    collision?: "depth" | ParticleDepthCollision | null;
+    /** Particles on the CPU fallback (1 to 16,384; default the smaller of
+     * `capacity` and 4,096). */
+    cpuCapacity?: number;
+    /** A black body's glow (GPU tiers only; the CPU fallback draws none):
+     * each particle's temperature at birth in kelvin, or a [min, max] range
+     * (0 to 100,000; default 0: none; below 500 K nothing shows). Its light
+     * (Planck's law through Wyman, Sloan and Shirley's fit of the CIE
+     * matching functions, as Solstice's) times `glow` is added to the
+     * sprite's color (a lit sprite's emission), scaled so that full
+     * daylight (100,000 lux) is a light of intensity 1: 3,000 K gives about
+     * 1,700 in red, so a `glow` of 0.001 to 0.01 suits a scene lit at 1 to
+     * 3. ENGINE EXTENSION. */
+    temperature?: number | readonly [number, number];
+    /** How fast the temperature falls towards the air's 300 K: that share
+     * of the difference a second, exponentially (0 to 1,000; default 0). */
+    cooling?: number;
+    /** The glow's emissivity (default 1). */
+    glow?: number;
+    /** Since API_MINOR 43 (`PARTICLE_FLIPBOOK_MINOR`; ignored before): the
+     * material's `map` is a sprite sheet, each particle showing one frame
+     * at a time (null: the whole map). GPU tiers only (the CPU fallback
+     * draws the whole map). */
+    flipbook?: ParticleFlipbook | null;
+    /** Since API_MINOR 43: velocity-stretched billboards (sparks, rain,
+     * tracers in flight): each quad turned along its velocity on the screen
+     * and lengthened by its speed. A number is `{ speed }`; null or 0 none.
+     * GPU tiers only. */
+    stretch?: number | ParticleStretch | null;
+    /** Since API_MINOR 43: two-point particles (beams, laser and tracer
+     * streaks, lightning): each a quad facing the camera from where it
+     * spawned to its far end (true is `{}`; null none). GPU tiers only. */
+    beam?: boolean | ParticleBeam | null;
+    /** Since API_MINOR 43 (`DISTORTION_MINOR`): the particles draw the
+     * scene behind them bent rather than their colour (heat haze over
+     * fire, shock rings): as `DistortionMaterial`, the push from `map`'s
+     * red and green (or a round bulge across each quad) times `strength`,
+     * their colour a tint and their opacity ramp and material map's alpha
+     * the coverage; unlit, transparent, not depth writing, no blended
+     * flipbook frames. GPU tiers only (the CPU fallback draws them as
+     * sprites). */
+    distortion?: ParticleDistortion | null;
+  }
+  /** Since API_MINOR 43: distorting particles' settings. */
+  export interface ParticleDistortion {
+    /** −10 to 10 (default 0.05). */
+    strength?: number;
+    map?: Texture | null;
+  }
+  /** Since API_MINOR 43: a sprite sheet's frames, as Unity's texture sheet
+   * animation plays them. */
+  export interface ParticleFlipbook {
+    /** Columns and rows (1 to 64 each); frames are numbered row by row from
+     * the image's top left. */
+    tiles: readonly [number, number];
+    /** The first and last frame played (default every tile). */
+    frames?: readonly [number, number];
+    /** Each particle's first frame, counted from `frames[0]`, or "random"
+     * (default 0). */
+    startFrame?: number | "random";
+    /** Frames a second (0.001 to 1,000). Without it the frames play
+     * `cycles` times over each particle's life. */
+    fps?: number;
+    /** Times the frames play over a life (0 to 1,000; default 1). */
+    cycles?: number;
+    /** Past the last frame: "loop" (default) starts again, "clamp" holds
+     * the last. */
+    loop?: "loop" | "clamp";
+    /** Cross-fades each frame into the next (default false): the sheet is
+     * sampled twice, sRGB-decoded as the map would be. Tiles are sampled
+     * with the map's filters, so a mipmapped sheet bleeds a little across
+     * tile edges far away (leave a margin in each tile). */
+    blend?: boolean;
+  }
+  /** Since API_MINOR 43: a stretched billboard's length in world units:
+   * the quad's height (`size` × `scale.y`) times `length` (default 1)
+   * plus the particle's speed times `speed` (default 0), at most `max`
+   * (default 1e6); its width is `size` × `scale.x`. Rotation and spin do
+   * not apply; the map's top points along the motion. */
+  export interface ParticleStretch {
+    speed?: number;
+    length?: number;
+    max?: number;
+  }
+  /** Since API_MINOR 43: a beam's far end is its burst's `to`, or for
+   * other spawns its spawn point plus its first velocity (velocity,
+   * speed, direction, spread) times one second; it is `size` × `scale.x`
+   * wide (the size ramp and twinkle apply over its life) and does not
+   * move (forces, colliders and depth collision are not applied). The
+   * map's u runs across it and its v from the start (the image's bottom)
+   * to the end once, or `uvPerUnit` times a world unit of its length for
+   * a repeating map (with `RepeatWrapping`). */
+  export interface ParticleBeam {
+    uvPerUnit?: number;
+  }
+  /** A GPU emitter's burst options: ParticleEmitter's, and since
+   * API_MINOR 43 a beam's far end. */
+  export interface GPUParticleBurstOptions extends ParticleBurstOptions {
+    /** A beam's far end in the emitter's space (see `beam`). */
+    to?: ParticleVector;
+  }
+  /** Since API_MINOR 40: an emitter whose particles live on the GPU: their
+   * state in two float render targets of two textures each (position and
+   * age, velocity and life; four of the game's render targets), stepped once a frame by a fragment pass reading the last state
+   * and writing the next, before the scene's sync. New particles take the
+   * next slots of a ring; they draw as camera-facing quads (`lit`, `soft`
+   * as ParticleEmitter's), 64 an instance, as many instances as the ring's
+   * live span needs. It takes ParticleEmitter's options (rate, life, space,
+   * shape, extent, velocity, velocitySpread, speed, direction, spread,
+   * gravity, drag, size, color, colors, opacity, 1.38's twinkle, scale and
+   * scaleSpread (a quad's width and height: x and y) and burst options
+   * (`color`, `aged`), and 1.40's wind, curl, buoyancy, vortex, attract,
+   * floor, plane and heightfield colliders, sway, velocityMode,
+   * sizeSpread, lit, soft, phase, rotation, rotationSpread, spin and
+   * spinSpread: quads turn in the view as point sprites do, and
+   * `rotationAxis`, an instance's, is not used), `collision` and a glow
+   * (`temperature`), and 1.43's `flipbook`, `stretch` and `beam`. At most
+   * 16 colored bursts show their tint at once: past that the oldest's
+   * particles take the emitter's colors.
+   *
+   * NOT DETERMINISTIC and NOT READABLE: the GPU's arithmetic and random
+   * numbers are its own, and nothing comes back to script (`count` is what
+   * the CPU spawned within the longest life). Gameplay must not depend on
+   * them; use ParticleEmitter for particles that matter.
+   *
+   * Where the device renders no float targets it is a ParticleEmitter
+   * child of `cpuCapacity` particles with the same settings (depth
+   * collision and the glow left out), and the game keeps working. One pass
+   * a frame each (a frame has 256), up to 64 for a prewarm. Its programs
+   * are checked on the game's thread as they are first used; the game's
+   * GPU emitters check at most one a frame between them, an emitter
+   * waiting for its own stepping and drawing nothing (its bursts kept).
+   *
+   * After a new graphics backend (`engine.stats().deviceResets`), since
+   * API_MINOR 51 (`PARTICLE_RESET_MINOR`): the emitter keeps its passes'
+   * inputs over its longest life and runs them again into the cleared
+   * state from its next step (paused or not), so its particles are those
+   * an uninterrupted run has. The game's emitters run 128 kept passes a
+   * frame between them (a frame draws into targets at most 256 times), an
+   * emitter drawing nothing until it has caught up (its new passes kept
+   * meanwhile): a few frames for lives of seconds. It keeps
+   * at most 2,048: past that its oldest passes that spawned nothing run
+   * merged, up to 4 s a pass (exact for still particles, close for moving
+   * ones), and past that again the oldest are let go (their particles
+   * lost); depth collision runs against the scene's depth of the replay's
+   * frame. Before 51 every live particle is lost (see `deviceResets`). */
+  export class GPUParticleEmitter extends Object3D {
+    constructor(options?: GPUParticleEmitterOptions);
+    readonly isGPUParticleEmitter: true;
+    readonly capacity: number;
+    material: PointsMaterial;
+    /** Where its particles live. Since API_MINOR 44 "cpu" too where its
+     * four render targets do not fit beside the game's and the engine
+     * modules' reservations (`Usage.renderTargets`), or after it let them
+     * go for an engine module made later (one console warning a game). */
+    readonly tier: GPUParticleTier;
+    /** The particles it holds here: its capacity lowered to the level's
+     * budget, or the CPU fallback's. */
+    readonly heldCapacity: number;
+    /** Particles that may be alive (see above). */
+    readonly count: number;
+    readonly options: GPUParticleEmitterOptions;
+    /** The air's velocity added to its `wind` option (an effect sets it). */
+    readonly wind: Vector3;
+    /** How much of the connected wind (`setParticleWind`) carries it
+     * (default 1; an effect's emitters take their `wind` module). */
+    windFactor: number;
+    paused: boolean;
+    set(options: GPUParticleEmitterOptions): this;
+    /** At the next step, at `at` in its space; a RangeError past 256
+     * waiting (8 go out a step). Since API_MINOR 43
+     * (`PARTICLE_FLIPBOOK_MINOR`) up to its `capacity` bursts wait (a
+     * RangeError past it) and a step sends up to 65,536 of them, the rest
+     * the next: each burst is three texels of a float texture the
+     * simulation searches (about 50 bytes uploaded and a few script
+     * instructions a burst, a binary search for each new particle), so a
+     * battle's thousands of shots a second cost what they spawn; particles
+     * past the capacity in a step are left out, as before. */
+    burst(count?: number, at?: ParticleVector, options?: GPUParticleBurstOptions): this;
+    /** Runs `seconds` (0 to 600) ahead at the next step: up to 64 passes
+     * that frame (the CPU fallback's prewarm otherwise). */
+    prewarm(seconds: number): this;
+    clear(): this;
+    dispose(): void;
+  }
+  /** The air's velocity at a point. */
+  export type ParticleWindSampler = (x: number, y: number, z: number, out: Vector3) => Vector3;
+  /** starhermit:weather's WindField, or anything with its `velocityAt`. */
+  export interface ParticleWindField {
+    velocityAt(x: number, z: number, time?: number, target?: import("starhermit:scene").Vector2): import("starhermit:scene").Vector2;
+  }
+  /** Connects the wind: starhermit:weather's `WindField` (its CPU twin
+   * `velocityAt`, sampled at each GPU emitter's position once a frame) or
+   * a function of a point; GPU emitters add it times their `windFactor`
+   * to their wind, effects' emitters times their `wind` module (null
+   * disconnects). ParticleEmitter's own `wind` is the game's to set. */
+  export function setParticleWind(source: ParticleWindSampler | ParticleWindField | null): void;
+  /** A value of a parsed effect: [number, parameter index or −1]. */
+  export type ParticleEffectValue = [number, number];
+  /** A parsed effect (its emitters' modules as read; see
+   * `parseParticleEffect`). */
+  export interface ParticleEffectData {
+    params: [string, number][];
+    emitters: Record<string, unknown>[];
+  }
+  /** Reads Solstice's `.particles` text (its docs/particles.md): `param
+   * NAME DEFAULT` lines, then `emitter NAME` and its modules, one a line
+   * (`budget`, `follow`, `spawn rate= burst= every= event= count=`,
+   * `shape point|sphere R [surface]|box X Y Z`, `offset`, `lifetime`,
+   * `velocity X Y Z cone= spread=`, `size`, `size life`, `color`, `color
+   * life`, `brightness`, `temperature`, `cooling`, `glow`, `gravity`,
+   * `wind`, `curl S scale= change=`, `buoyancy`, `attract`, `vortex`,
+   * `collide depth|field|water bounce|stick|kill restitution= friction=
+   * event=`, `drag`, `render sprite [solid] [sort] blend= soft= opacity=
+   * shading= phase=`, `lod`), `#` comments; a value may be a number, a
+   * parameter or a number times one (`14000*rain`); two values a range;
+   * curves `T=values` keys from 0 to 1. A SyntaxError names the line. */
+  export function parseParticleEffect(text: string): ParticleEffectData;
+  /** One of Solstice's effects as GPU emitters (CPU fallbacks where float
+   * targets are missing), one child each, named as in the file and placed
+   * at its `offset`, driven by its parameters. `budget` is the capacity;
+   * sizes (radii in metres) the material's size and `sizeSpread`; `size
+   * life` and `color life` eight-value ramps; velocity's cone and spread a
+   * direction, speed range and spread; `buoyancy` times 9.81, fading over
+   * life; `temperature`, `cooling` and `glow` the emitter's black body's
+   * glow (GPU tiers only); `wind` times the effect's `wind` plus the wind
+   * hook's; `collide depth` depth collision; `render` the look; `follow
+   * camera` the emitter's place each frame; `burst=` spawns at the first
+   * frame and every `every=` seconds. Read but not used: field and water
+   * collisions, solid, sort and lod, and events (`collide … event=`,
+   * `spawn event= count=`): a collision's spawns need the GPU's particles
+   * read back, so no emitter spawns on an event, on either tier. */
+  export class ParticleEffect extends Group {
+    constructor(source: string | ParticleEffectData, params?: Record<string, number>);
+    readonly isParticleEffect: true;
+    readonly data: ParticleEffectData;
+    readonly emitters: Readonly<Record<string, GPUParticleEmitter>>;
+    readonly wind: Vector3;
+    getParam(name: string): number;
+    /** Its emitters take what the parameter drives from the next step (a
+     * RangeError for a name it has not). */
+    setParam(name: string, value: number): this;
+    dispose(): void;
+  }
+  /** A `.particles` file of the game's package as a ParticleEffect. */
+  export function loadParticleEffect(path: string, params?: Record<string, number>): ParticleEffect;
+}
+
+declare module "starhermit:vehicle" {
+  // Vehicle dynamics for racing and driving games (since API_MINOR 40,
+  // `VEHICLE_MINOR`; for a game declaring an older `engine.minor` the
+  // import throws a TypeError as the module evaluates). An engine
+  // extension: three.js has no vehicle model. Each car is stepped natively
+  // on the fixed step (`onFixedUpdate(step) => car.step(step)`), against
+  // flat ground or a `Heightfield`, a `Track` naming the surface under each
+  // tyre: Pacejka tyres with combined slip, load sensitivity and relaxation
+  // length; ten suspension substeps a step with spring, damper, anti-roll
+  // bar and bump stop; a rigid body with the gyroscopic term; engine,
+  // clutch, sequential gearbox, clutch-pack differential and brakes solved
+  // implicitly; drag and downforce; ABS, traction and stability control;
+  // and a driver easing keys and sticks into the wheel and pedals (with an
+  // automatic gearbox). A run repeats exactly, bit for bit, natively and in
+  // browsers. Ported from Solstice (MIT, licenses/LICENSE-solstice).
+  //
+  // Fuel: a step costs about 1,800 instructions on flat ground, 5,000 on a
+  // heightfield and about 6,500 on a heightfield with a track (a search of
+  // a long track's whole lap, off the road, costs more); an autopilot's
+  // look ahead about 650. At most 64 vehicles, 16 heightfields (4,194,304
+  // samples in all), 16 tracks and 64 lap timers at once (a RangeError
+  // past them; `dispose()` lets one go). A spec's text is at most 64 KiB,
+  // a track's 8 MiB.
+
+  export type Surface = "asphalt" | "kerb" | "grass" | "gravel" | "concrete";
+  /** The surfaces in the order a heightfield's `surfaces` numbers them. */
+  export const SURFACES: readonly Surface[];
+  type Vec3 = [number, number, number];
+  type Vec3Like = ArrayLike<number> | { x: number; y: number; z: number };
+
+  /** A car's numbers: what a `.vehicle` file holds. Lengths are in metres,
+   * forces in newtons, torques in newton metres, angles in degrees. The
+   * car's origin is on the ground under its middle at rest; it looks along
+   * -Z with +X to its right (as a three.js object does). Every field may
+   * be left out: the GT racing car's stands (`defaultVehicleSpec()`). A
+   * `.vehicle` text has one line a group:
+   * `mass 1320`, `inertia PITCH YAW ROLL`, `centre X Y Z`,
+   * `body SX SY SZ at X Y Z`, `front KEY=VALUE…`, `rear …`, `tyre …`,
+   * `engine …`, `torque RPM NM` (a line a point), `gears R1 R2…`,
+   * `final R`, `reverse R`, `gearbox …`, `diff …`, `aero …`,
+   * `steering …`, `geometry …`, `assists …` (`#` comments). */
+  export interface VehicleSpecObject {
+    mass?: number;
+    /** About its pitch (X), yaw (Y) and roll (Z) axes, kg m². */
+    inertia?: Vec3;
+    /** The centre of mass from the origin: right, up, back. */
+    centre?: Vec3;
+    body?: { size?: Vec3; at?: Vec3 };
+    front?: AxleSpec;
+    rear?: AxleSpec;
+    tyre?: {
+      /** Peak friction along and across the tyre. */
+      grip?: [number, number];
+      /** The slip ratio and slip angle (degrees) where they peak. */
+      peak?: [number, number];
+      /** The Magic Formula's C (1–2) and E (below 1), along and across. */
+      along?: [number, number];
+      across?: [number, number];
+      load?: number;
+      sensitivity?: number;
+      relaxation?: number;
+    };
+    engine?: {
+      idle?: number;
+      limit?: number;
+      inertia?: number;
+      friction?: [number, number];
+      /** Full-throttle torque by rpm, rising in rpm: 2 to 64 points. */
+      torque?: [number, number][];
+    };
+    /** Forward gears, first first, each taller (smaller): 1 to 10. */
+    gears?: number[];
+    final?: number;
+    reverse?: number;
+    gearbox?: { shift?: number; efficiency?: number; clutch?: number };
+    diff?: { preload?: number; power?: number; coast?: number };
+    aero?: { drag?: number; downforce?: number; balance?: number };
+    steering?: { lock?: number; ackermann?: number };
+    geometry?: { antiDive?: number; antiSquat?: number };
+    assists?: { abs?: boolean; traction?: boolean; stability?: boolean };
+  }
+  export interface AxleSpec {
+    at?: number;
+    track?: number;
+    radius?: number;
+    inertia?: number;
+    spring?: number;
+    bump?: number;
+    rebound?: number;
+    bar?: number;
+    /** How far the wheel rises to its bump stop, and falls. */
+    travel?: [number, number];
+    rollCentre?: number;
+    brake?: number;
+    grip?: number;
+    /** One axle is driven (four-wheel drive is refused). */
+    driven?: boolean;
+  }
+  /** A `.vehicle` text's numbers, all of them. A mistake is a SyntaxError
+   * naming its line (`line 2: unknown line \`wings\``); numbers no road
+   * vehicle has (a feather's mass, a kilometre-long body) are mistakes. */
+  export function parseVehicleSpec(text: string): Required<VehicleSpecObject>;
+  /** A spec, text or object, as the `.vehicle` text that reads back as it. */
+  export function vehicleSpecText(spec: string | VehicleSpecObject): string;
+  /** The GT racing car's numbers, which every spec starts from. */
+  export function defaultVehicleSpec(): Required<VehicleSpecObject>;
+
+  /** A grid of heights to drive on without a physics world: `columns`
+   * samples along +X and `rows` along +Z, `spacing` metres apart, the
+   * first at `origin`, row by row (`heights[row * columns + column]`).
+   * Each square is two triangles split from its corner nearest the origin
+   * to the far one; a mesh drawn with that split is the ground the wheels
+   * find. Off the grid there is no ground. `surfaces`, one a sample (an
+   * index into `SURFACES`), else `surface` (grass) everywhere. A
+   * RangeError for 2 to 4097 samples a side broken, a spacing outside
+   * 0.01–1000, heights that are not finite or not one a sample. */
+  export class Heightfield {
+    constructor(options: {
+      columns: number;
+      rows: number;
+      spacing: number;
+      origin?: Vec3Like;
+      heights: ArrayLike<number>;
+      surfaces?: Uint8Array | ArrayLike<number> | null;
+      surface?: Surface;
+    });
+    readonly columns: number;
+    readonly rows: number;
+    readonly spacing: number;
+    readonly origin: Vec3;
+    heightAt(x: number, z: number): number | null;
+    sample(x: number, z: number): { height: number; normal: Vec3; surface: Surface } | null;
+    dispose(): void;
+  }
+
+  /** Where a point is on a track. */
+  export interface TrackPlace {
+    /** The sample the nearest stretch of the centre line starts at. */
+    sample: number;
+    /** Metres round the lap from the start line. */
+    along: number;
+    /** Metres to the left of the centre line (below zero: right). */
+    offset: number;
+    /** Metres above the track's surface there. */
+    above: number;
+    surface: Surface;
+  }
+  /** A circuit from its `.track` text: `name NAME`, `sector POINT` (each
+   * further sector's first point), and one `p X Y Z LX LY LZ LEFT RIGHT
+   * [l=SURFACE:WIDTH,…] [r=…]` a point of the centre line in order round
+   * the lap (LX LY LZ the unit way across to the driver's left; LEFT and
+   * RIGHT how far the asphalt reaches; `l=`/`r=` the strips beyond it,
+   * outwards; grass past the last). 3 to 65,536 points; a mistake is a
+   * SyntaxError naming its line. */
+  export class Track {
+    constructor(text: string);
+    readonly name: string;
+    /** The lap's length along the centre line, in metres. */
+    readonly length: number;
+    /** How far round the lap each sector starts, the first at 0. */
+    readonly sectorStarts: readonly number[];
+    readonly points: number;
+    /** `hint` is a `sample` the point was near (a search of the whole
+     * lap without one). */
+    locate(x: number, y: number, z: number, hint?: number): TrackPlace;
+    /** The centre line `along` metres round the lap (wrapping), the way it
+     * runs and the way to its left, and the turn of a car standing there
+     * facing round the lap. */
+    pointAt(along: number): {
+      position: Vec3;
+      forward: Vec3;
+      left: Vec3;
+      quaternion: [number, number, number, number];
+    };
+    toText(): string;
+    dispose(): void;
+  }
+
+  /** What the player asks, 0 to 1 (`steer` -1, left, to 1, right);
+   * `shiftUp`/`shiftDown` once a press. */
+  export interface DriverInput {
+    throttle?: number;
+    brake?: number;
+    steer?: number;
+    handbrake?: number;
+    shiftUp?: boolean;
+    shiftDown?: boolean;
+  }
+  export interface Telemetry {
+    /** Along the car, m/s (below zero backwards). */
+    speed: number;
+    rpm: number;
+    /** -1 reverse, 0 neutral. */
+    gear: number;
+    /** What the engine is asked for after the limiter and traction control. */
+    throttle: number;
+    /** The acceleration felt over the last step, in g: forward, right, up. */
+    g: Vec3;
+    abs: boolean;
+    traction: boolean;
+    stability: boolean;
+    limiter: boolean;
+    shifting: boolean;
+    /** The wheel and pedals as the last step had them. */
+    steer: number;
+    throttlePedal: number;
+    brakePedal: number;
+  }
+  export interface WheelState {
+    /** The hub's place and turn (steered and rolled) from the car's origin:
+     * a wheel mesh, a child of the car's, takes these as its own. */
+    position: Vec3;
+    quaternion: [number, number, number, number];
+    /** Radians a second (above zero rolling forward), and its angle. */
+    speed: number;
+    angle: number;
+    /** Metres risen from rest (below zero hanging). */
+    travel: number;
+    steer: number;
+    load: number;
+    slipRatio: number;
+    /** The tangent of the slip angle. */
+    slide: number;
+    /** The ground's force on the tyre: along it and to its right. */
+    force: [number, number];
+    onGround: boolean;
+    surface: Surface;
+    /** The share of its brake ABS lets through. */
+    brakeShare: number;
+  }
+  interface Settable {
+    set(...values: number[]): unknown;
+  }
+  /** What `applyTo` sets: a three.js Object3D, or anything with them. */
+  interface Placeable {
+    position: Settable;
+    quaternion: Settable;
+  }
+  export interface VehicleOptions {
+    /** m/s², 0.1 to 100 (9.81). */
+    gravity?: number;
+    /** Whether the gearbox changes gear by itself (true). */
+    automatic?: boolean;
+    position?: Vec3Like;
+    /** Radians about +Y; 0 looks along -Z. */
+    yaw?: number;
+    /** Flat ground (`{ height: 0, surface: "asphalt" }`) or a heightfield. */
+    ground?: Heightfield | { height?: number; surface?: Surface };
+    /** A track whose strips name the surface under each tyre. */
+    track?: Track | null;
+  }
+  /** A car (the GT racing car without a spec), standing still with its
+   * engine idling in neutral. A spec with a mistake is a SyntaxError
+   * naming its line; an object with a key no spec has, or a value not a
+   * finite number (a boolean for `driven` and `assists`), a TypeError. */
+  export class Vehicle {
+    constructor(spec?: string | VehicleSpecObject, options?: VehicleOptions);
+    readonly spec: Required<VehicleSpecObject>;
+    setGround(ground: Heightfield | { height?: number; surface?: Surface }, track?: Track | null): void;
+    /** What the player asks for the steps from now, eased by the driver:
+     * steering eases and gives less lock the faster the car goes, follows
+     * a slide, pedals ease, and the automatic gearbox changes gear (and
+     * finds reverse when the car is held still on the brake). */
+    input(input: DriverInput): void;
+    /** The wheel and pedals as they are, past the driver (a NaN is 0). */
+    controls(controls: DriverInput): void;
+    /** One fixed step of `seconds` (above 0, at most 0.1; a RangeError
+     * otherwise): ten substeps of suspension, tyres, drivetrain, air and
+     * body. */
+    step(seconds: number): void;
+    automatic: boolean;
+    readonly position: Vec3;
+    readonly quaternion: [number, number, number, number];
+    /** Of the centre of mass, m/s; and the spin, rad/s about the world's axes. */
+    readonly velocity: Vec3;
+    readonly spin: Vec3;
+    readonly speed: number;
+    readonly rpm: number;
+    /** Setting it puts the car in that gear at once (-1 to the top gear). */
+    gear: number;
+    readonly telemetry: Telemetry;
+    /** 0 front left, 1 front right, 2 rear left, 3 rear right. */
+    wheel(index: number): WheelState;
+    /** All four tyres last touched grass or gravel. */
+    readonly offTrack: boolean;
+    /** Sets `body`'s position and quaternion to the car's, `alpha` (0–1,
+     * onRender's) of the way from the step before to the last, and each
+     * of `wheels` (its children) to its hub's. */
+    applyTo(body: Placeable | null, wheels?: readonly (Placeable | null | undefined)[], alpha?: number): void;
+    /** Puts the car there (within a thousand kilometres), turned and
+     * moving so (at most 10 km/s), its wheels rolling with it. */
+    place(
+      position: Vec3Like,
+      quaternion?: ArrayLike<number> | { x: number; y: number; z: number; w: number },
+      velocity?: Vec3Like,
+      spin?: Vec3Like,
+    ): void;
+    /** At rest on a track's centre line `along` metres round the lap,
+     * `lift` (0.05) metres up, facing round the lap, settled. */
+    placeOnTrack(track: Track, along: number, lift?: number): void;
+    /** Stops every wheel and idles the engine in neutral, at rest. */
+    settle(): void;
+    dispose(): void;
+  }
+
+  export type LapEvent =
+    | { type: "started" }
+    | { type: "sector"; sector: number; seconds: number; best: number | null }
+    | { type: "lap"; lap: number; seconds: number; valid: boolean; best: number | null };
+  /** Times laps and sectors of one car round a track. A lap counts only
+   * if every sector's line was crossed in order and at least half the
+   * lap's length was driven forwards; a lap on which all four wheels left
+   * the track is timed and not valid. A jump of more than 40 m between
+   * steps is not driving. */
+  export class LapTimer {
+    constructor(track: Track);
+    readonly track: Track;
+    /** Follows the car (or a point) through one step; `offTrack` is the
+     * vehicle's own `offTrack` when a vehicle is given (else false). */
+    step(at: Vehicle | Vec3Like, seconds: number, offTrack?: boolean): LapEvent[];
+    /** The car was put back: the lap being driven no longer counts. */
+    interrupt(): void;
+    readonly count: number;
+    readonly current: number | null;
+    readonly last: number | null;
+    readonly best: number | null;
+    readonly valid: boolean;
+    readonly lastValid: boolean;
+    readonly sector: number;
+    readonly splits: readonly number[];
+    readonly bestSplits: readonly (number | null)[];
+    readonly along: number;
+    dispose(): void;
+  }
+  /** `1:23.456`. */
+  export function formatLapTime(seconds: number): string;
+
+  /** A self-driving car, for AI drivers: it steers for the centre line a
+   * way ahead (`lookAhead` + `lookAheadPerSpeed` × speed metres) and goes
+   * no faster than lets it slow, at `braking` m/s², for each bend coming,
+   * taken at `cornering` m/s² (curvature from three points of the line,
+   * every 8 m over the next 260 m), and at most `topSpeed` m/s. */
+  export class Autopilot {
+    constructor(
+      track: Track,
+      options?: { cornering?: number; braking?: number; topSpeed?: number; lookAhead?: number; lookAheadPerSpeed?: number },
+    );
+    readonly track: Track;
+    cornering: number;
+    braking: number;
+    topSpeed: number;
+    lookAhead: number;
+    lookAheadPerSpeed: number;
+    /** Sets the car's input for its next step; what it asked. */
+    drive(vehicle: Vehicle): { throttle: number; brake: number; steer: number };
+  }
+}
+
+// ===========================================================================
+declare module "starhermit:water" {
+  // Oceans, ponds and water shading (since API_MINOR 40, `WATER_MINOR`; for
+  // a game declaring an older `engine.minor` the import throws a TypeError
+  // as the module evaluates). An ENGINE EXTENSION: three.js's Water and
+  // Water2 addons are planar mirrors; this follows Solstice's ocean (MIT,
+  // licenses/LICENSE-solstice).
+  //
+  // The sea is drawn from a measured spectrum on four cascades of 256²
+  // (600, 85, 12 and 2.1 m tiles): an Elfouhaily wind sea with Donelan and
+  // Banner's spreading plus a JONSWAP swell of its own height, period and
+  // direction (default), or starhermit-water's JONSWAP pair. The waves are
+  // simulated on one of three tiers, lowered to the device and never capped
+  // (`Ocean.tier` says which draws, `tierNote` why it was lowered):
+  //   - "gpu": the initial spectrum evolved and inverse-FFT'd on the GPU in
+  //     fragment passes into FloatType targets (needs
+  //     `renderer.capabilities.floatRenderable`; 18 passes a frame);
+  //   - "cpu": the same fields by a CPU FFT (64² a cascade by default)
+  //     uploaded every frame;
+  //   - "gerstner": the field's strongest waves (32 by default) summed in
+  //     the vertex shader (the lowest two graphics levels' choice);
+  //   - "off": nothing drawn; every call still works.
+  // Gameplay never reads the GPU: `heightAt`, `sampleAt` and `buoyancy` sum
+  // the deterministic CPU wave field (the strongest 512 waves by default),
+  // the same bits natively and in browsers, whatever the tier.
+  //
+  // The surface is a CDLOD quadtree of world-fixed patches chosen on the
+  // CPU and drawn instanced (no cracks, no swimming); its shading:
+  // Fresnel reflection of an equirect `environment` or an analytic sky
+  // (with a planar or screen-space reflection hook), Bruneton's
+  // slope-variance roughness from the spectrum, a GGX sun with glitter,
+  // refraction through `renderer.sceneColor` with Beer–Lambert absorption
+  // and scattering by depth (`renderer.sceneDepth`), shoaling over a seabed
+  // map (waves squeezed within 0.4 of the depth), Jacobian whitecaps, shore
+  // foam and the swash's run-up, light through crests, and the scene's fog.
+  // Cat's paws follow starhermit:weather's WindField (`setWindField`).
+  // Within WebGL2's texture units (at most 10 of a material's 12).
+  //
+  // From below (since API_MINOR 44, `UNDERWATER_MINOR`; games at 41 to 43
+  // read host API 1.43's module unchanged): the ocean's, a pond's and a
+  // WaterMaterial's surface seen from under the water shows its underside
+  // through Snell's window. The eye's ray refracts out into the air (n
+  // 1.33): inside the window the sky or environment along the refracted
+  // ray (the scene straight behind where something opaque lies above the
+  // surface) and the sun through it; toward the window's edge the
+  // water-to-air Fresnel mixes in the water's own deep colour, and beyond
+  // the critical angle (about 48.6° from straight up) the ray is totally
+  // reflected and only that colour shows. A WaterMaterial takes its
+  // geometry's normals as the surface's up side (either winding). An
+  // Ocean, a Pond or a WaterMaterial may be given to
+  // `renderer.underwater = { water }` (starhermit:scene): the renderer then
+  // reads the water's level, absorption and scattering, sun, sky light and
+  // ripples each frame (a pond is wet only over its rectangle; an ocean
+  // gives a heightfield of its real surface around the camera, which it
+  // keeps up to date in `update`, as the waterline map is).
+  import type { Camera, ColorInput, DirectionalLight, Group, Matrix4, Mesh, Object3D, RenderTarget, ShaderMaterial, ShaderUniform, Texture, Vector3 } from "starhermit:scene";
+
+  export type WaterTier = "gpu" | "cpu" | "gerstner" | "off";
+  export type WaterTierChoice = WaterTier | "auto";
+  /** starhermit-water's JONSWAP pair (directions in degrees: the angle
+   * atan2(z, x) waves travel towards; fetches in km). */
+  export interface JonswapSpectrum {
+    model: "jonswap";
+    windSpeed?: number; windDirection?: number; fetch?: number; spreadBlend?: number; windSwell?: number;
+    gamma?: number; shortWavesFade?: number; capillaryFade?: number; waveScale?: number; swellScale?: number;
+    swellWindSpeed?: number; swellDirection?: number; swellFetch?: number; swellSwell?: number;
+    choppiness?: number; foamRecovery?: number; timeScale?: number;
+  }
+  /** The Elfouhaily wind sea (wind 10 m up, m/s, default 9; fetch km,
+   * default 120) and a JONSWAP swell (height m, default 0.8; period s,
+   * default 11). */
+  export interface ElfouhailySpectrum {
+    model?: "elfouhaily";
+    windSpeed?: number; windDirection?: number; fetch?: number;
+    swellHeight?: number; swellPeriod?: number; swellDirection?: number;
+    waveScale?: number; choppiness?: number;
+  }
+  export type OceanSpectrum = JonswapSpectrum | ElfouhailySpectrum;
+  /** A seabed height texture (red: the bed's height in metres) over a
+   * world rectangle; `heightAt` gives it on the CPU for heightAt's
+   * shoaling. Since API_MINOR 41 (`WATER_SEABED_MINOR`) without one a
+   * float `DataTexture`'s own data does: sampled as the surface's shader
+   * samples it (red, clamped to its edges, linear or nearest by its
+   * `magFilter`, rows from `bounds`' minZ; 62 m below the sea outside
+   * `bounds`), read as it stands. Other textures (and `renderSeabed`'s
+   * depth map, which lives on the GPU) give the CPU no heights: gameplay
+   * then sums the waves unshoaled unless `heightAt` is given. */
+  export interface SeabedOptions {
+    texture: Texture;
+    bounds: readonly [minX: number, minZ: number, maxX: number, maxZ: number];
+    heightAt?: (x: number, z: number) => number;
+  }
+  export interface WaterOpticsOptions {
+    /** Per metre (default 0.45, 0.07, 0.04: red absorbed fastest). */
+    absorption?: readonly [number, number, number];
+    /** Per metre (default 0.002, 0.006, 0.007). */
+    scattering?: readonly [number, number, number];
+    sunDirection?: Vector3;
+    sunColor?: ColorInput;
+    skyZenith?: ColorInput;
+    skyHorizon?: ColorInput;
+    /** An equirectangular environment the water reflects (mipmapped
+     * blurs by roughness); else the analytic sky. */
+    environment?: Texture | null;
+    environmentIntensity?: number;
+    foamColor?: ColorInput;
+  }
+  export interface OceanOptions extends WaterOpticsOptions {
+    spectrum?: OceanSpectrum;
+    seed?: number;
+    /** Default "auto": "gpu" where float targets render, else "cpu"; the
+     * lowest two graphics levels "gerstner". A "gpu" the device cannot run
+     * draws "cpu" (`tierNote` says so). */
+    tier?: WaterTierChoice;
+    seaLevel?: number;
+    /** Waves heightAt sums, 1 to 8192 (default 512). */
+    components?: number;
+    /** The CPU tier's texels a cascade side, 16 to 128 (default 64). */
+    cpuResolution?: number;
+    /** The gerstner tier's waves, 1 to 64 (default 32). */
+    gerstnerWaves?: number;
+    /** Cells across a patch: 8, 16 (default) or 32. */
+    patchCells?: number;
+    /** Levels of patches from 4 m, 2 to 14 (default 12: some 23 km out). */
+    levels?: number;
+    foamThreshold?: number;
+    foamStrength?: number;
+    /** Water shallower than this (m) over the seabed foams (default 0.6). */
+    shoreFoamDepth?: number;
+    /** The swash's run-up (m, default 0.35) and period (s, default 9). */
+    runUp?: number;
+    runUpPeriod?: number;
+    /** Track the wet line (`waterline`, `wetnessHooks`). */
+    waterline?: boolean;
+    /** The built-in planar reflection: a mirror camera draws the scene
+     * (the ocean hidden) into half the window each update. */
+    planarReflection?: boolean;
+  }
+  export interface BuoyancyOptions {
+    /** Each point's sphere radius (m, default 0.5). */
+    radius?: number;
+    /** Each point's displaced volume when submerged (default the sphere's). */
+    volume?: number;
+    density?: number;
+    gravity?: number;
+    time?: number;
+    /** Where torques are taken about (default the points' mean). */
+    centre?: Vector3;
+  }
+  export interface BuoyancyResult {
+    force: Vector3;
+    torque: Vector3;
+    /** Share of the points' volume under water, 0 to 1. */
+    submerged: number;
+    /** Each point's depth under the surface (negative above). */
+    depths: Float32Array;
+  }
+  export interface WaterSample {
+    height: number;
+    displacement: Vector3;
+    normal: Vector3;
+  }
+  /** A camera-centred CDLOD patch: its corner, size (m), level and whether
+   * it is a quarter drawn at its parent's spacing. */
+  export interface OceanPatch { x: number; z: number; size: number; level: number; half: boolean }
+  /** The patches round a camera at (x, y, z): the 3 × 3 coarsest nodes,
+   * tiled without gaps or overlaps. */
+  export function selectOceanPatches(x: number, y: number, z: number, seaLevel: number, levels?: number): OceanPatch[];
+  /** The water shading WGSL `Ocean`, `Pond` and `WaterMaterial` share
+   * (`oc_shade`), for custom water materials. */
+  export const WATER_SHADING_WGSL: string;
+
+  /** An FFT ocean (at most 8 at once: a RangeError past them). Add it to
+   * the scene and call `update(camera, dt)` once a frame before rendering;
+   * it is placed in the world by its shader (its own transform is reset). */
+  export class Ocean extends Group {
+    constructor(options?: OceanOptions);
+    readonly isOcean: true;
+    readonly requestedTier: WaterTierChoice;
+    /** The tier drawing. */
+    readonly tier: WaterTier;
+    /** Why `tier` is below what was asked ("" when it is not). */
+    readonly tierNote: string;
+    seaLevel: number;
+    /** The waves' clock in seconds (`update` advances it). */
+    time: number;
+    readonly material: ShaderMaterial;
+    /** The sun the water shows; null follows the scene's first visible
+     * DirectionalLight. */
+    sun: DirectionalLight | null;
+    /** The wet line's map (red: the highest the water stood lately, green:
+     * now, as world heights; 256² texels of 0.5 m round the camera) with
+     * `waterline: true`, else null. */
+    readonly waterline: RenderTarget | null;
+    /** Patches the last update drew (full, quarter). */
+    readonly patchCounts: [number, number];
+    setTier(tier: WaterTierChoice): void;
+    /** The water's height over (x, z) at `time` (default `this.time`): the
+     * CPU wave field, deterministic, plus the sea level (squeezed as drawn
+     * where the seabed's CPU height is known: a `heightAt` callback, or
+     * since API_MINOR 41 a `setSeabed` float DataTexture's data; never a
+     * `renderSeabed` map's, which only the GPU holds). */
+    heightAt(x: number, z: number, time?: number): number;
+    sampleAt(x: number, z: number, time?: number, target?: WaterSample): WaterSample;
+    /** Archimedes over world points on a hull, each a sphere. */
+    buoyancy(points: readonly Vector3[], options?: BuoyancyOptions): BuoyancyResult;
+    setSeabed(seabed: SeabedOptions | null): void;
+    /** Draws `scene` straight down (the ocean hidden) from 2 m above the
+     * sea down `range` (default 64 m) over `size` (default 512 m) round
+     * `centre` at `resolution`² (default 512) as the seabed. */
+    renderSeabed(scene: Object3D, options?: { centre?: Vector3; size?: number; resolution?: number; range?: number; heightAt?: (x: number, z: number) => number }): void;
+    /** The reflection hook: a premultiplied planar image with its texture
+     * matrix (three.js Reflector's), or with `screen` a screen-space one
+     * (an SSR pass's) at the window's uv; null for none. */
+    setReflection(texture: Texture | null, textureMatrix?: Matrix4, options?: { screen?: boolean; strength?: number }): void;
+    /** The wind cat's paws follow (the spectrum keeps its own). */
+    setWind(speed: number, directionDegrees: number, gusts?: number): void;
+    /** starhermit:weather's wind: cat's paws follow its gusts and lulls
+     * where they cross (its uniforms are shared: update the field each
+     * frame), or null for `setWind`'s. */
+    setWindField(wind: import("starhermit:weather").WindField | null): void;
+    /** A gust field (red: the wind's speed over its mean) over a repeating
+     * world rectangle: starhermit:weather's or the game's; null for the
+     * built-in drifting gusts. */
+    setGustField(texture: Texture | null, bounds?: readonly [number, number, number, number]): void;
+    setSun(direction: Vector3, color?: ColorInput, intensity?: number): void;
+    update(camera: Camera, dt?: number): void;
+    /** `MaterialHooks` (uniforms and a surface hook) darkening and
+     * glossing what the waves wetted lately; needs `waterline: true`. */
+    wetnessHooks(): { uniforms: Record<string, ShaderUniform>; surface: string };
+    dispose(): void;
+  }
+
+  export interface WaterMaterialOptions extends WaterOpticsOptions {
+    /** Wind ripples (default true). */
+    ripples?: boolean;
+    windSpeed?: number;
+    windDirection?: number;
+    /** Smoothest GGX alpha (default 0.02). */
+    roughness?: number;
+    /** Foam from the vertex colors' red (a simulation's), default false. */
+    vertexFoam?: boolean;
+    /** Since API_MINOR 47 (`WATER_REFRACTION_MINOR`; ignored before): how
+     * strongly the wind's capillary ripples bend what is seen through the
+     * water, the `refraction` uniform (default 1: as the wind raises them;
+     * 0 none; negative is 0). They are ripples of 9.5 to 28 cm, too fine
+     * for the reflection's trains, with Cox and Munk's mean square slope
+     * for the wind (0.00512 per m/s), seen only through the refraction,
+     * each held to a slope that warps the bed below smoothly (never
+     * folding it into fringes; past 1 the knob can): the eye's
+     * ray refracted with and without their slope down to the depth
+     * `renderer.sceneDepth` gives, the window into `renderer.sceneColor`
+     * moved by the difference, so a deeper bed moves more. Each train
+     * fades out where a wave spans under six pixels (a far surface shows
+     * none); `ripples: false` or no wind leaves the surface flat. Before
+     * 47 the ripples' slope (a few thousandths) moved the scene behind by
+     * under a pixel. */
+    refraction?: number;
+    /** Since API_MINOR 48 (`WATER_TRANSPARENTS_MINOR`; default true): the
+     * material's `refractTransparents`. */
+    refractTransparents?: boolean;
+    /** Since API_MINOR 48 (`WATER_PHYSICAL_REFRACTION_MINOR`; default
+     * 1.333, clamped to 1..3; ignored before): the water's index of
+     * refraction, the `ior` uniform. The eye's ray is refracted by Snell's
+     * law about the surface's normal (the waves and, with `refraction`, the
+     * capillary ripples' slope) and followed to what lies beyond the
+     * surface by a depth-based planar approximation (from the depth
+     * `renderer.sceneDepth` gives straight behind, three fixed-point
+     * steps: the ray carried that far beyond the surface's plane,
+     * projected, the depth read there; the same on every graphics level), so calm water shows the bed and fish shallower than
+     * they are (about depth / 1.33 straight down, more at grazing angles)
+     * and the far bed drawn toward the waterline; absorption and
+     * scattering act along the refracted path. Only what lies beyond the
+     * surface there is taken (a lily pad on the surface, a bank above it,
+     * never bends into the water); where the refracted point leaves the
+     * screen the window fades to the straight sample over the screen's
+     * outer 8 %. From API_MINOR 49 (`WATER_REFRACTION_EDGES_MINOR`) a step
+     * whose point the scene's depth shows hidden behind something nearer
+     * (a fish or a stalk in front of where the ray goes on) is not taken,
+     * and with no step in sight the ray is followed back to where it went
+     * out of sight (three halvings): the bed beside the fish shows there.
+     * At 48 such a step was taken, and a band beside a fish or stalk near
+     * the camera showed the fish's or stalk's edge stretched over the bed
+     * (dark crescents several pixels wide). Seen from below (`renderer.underwater`), Snell's window
+     * and total internal reflection at the index, and what stands over the
+     * surface seen along the refracted ray. */
+    ior?: number;
+    /** Since API_MINOR 48 (`WATER_PHYSICAL_REFRACTION_MINOR`; default
+     * true): false keeps 1.47's refraction (the scene behind moved by the
+     * ripples' slope alone; the `ior` uniform 0). */
+    physicalRefraction?: boolean;
+  }
+  /** The ocean's water shading for a mesh whose geometry (with normals) is
+   * the water's surface: a flowing-water heightfield, a pool. It reads
+   * `renderer.sceneColor` and `renderer.sceneDepth` itself through its
+   * `sceneColor` and `sceneDepth` uniforms (set when made; a game need not
+   * set them). */
+  export class WaterMaterial extends ShaderMaterial {
+    constructor(options?: WaterMaterialOptions);
+    readonly isWaterMaterial: true;
+    /** Since API_MINOR 48 (`WATER_TRANSPARENTS_MINOR`; default true;
+     * undefined before): the transparent meshes, sprites, points and
+     * particles across the surface from the eye (their bounds' centre below
+     * the surface's level seen from above, above it seen from below, within
+     * its bounds across) draw before the water, into the `sceneColor` it
+     * reads, so they are bent by its ripples and dimmed by its absorption as
+     * the bed behind them is (the absorption is the bed's depth's: the
+     * scene depth holds the opaque scene alone); the water draws next and
+     * the other transparent objects after it, each part in the usual
+     * order (render order, then farthest first). An object across the
+     * surface is placed by its centre; one writing depth keeps its part
+     * out of the water sharp, as the water does not draw over it there.
+     * Materials with `depthTest` false draw after the water. Before 48 the
+     * scene colour held the opaque scene alone, so transparent objects
+     * under the water were not seen bent. */
+    refractTransparents: boolean;
+    /** Advances the ripples' clock. */
+    update(dt: number): void;
+    setWind(speed: number, directionDegrees: number): void;
+    setSun(direction: Vector3, color?: ColorInput, intensity?: number): void;
+  }
+  export const MAX_PONDS: 8;
+  export interface PondOptions extends WaterMaterialOptions {
+    bounds: readonly [minX: number, minZ: number, maxX: number, maxZ: number];
+    level: number;
+  }
+  /** Still water: a level sheet over a rectangle, wind-rippled; at most
+   * `MAX_PONDS` at once (a RangeError past them). */
+  export class Pond extends Mesh {
+    constructor(options: PondOptions);
+    readonly isPond: true;
+    update(dt: number): void;
+    dispose(): void;
+  }
+}
+
+// ===========================================================================
+declare module "starhermit:surfaces" {
+  // Procedural surfaces and grass (since API_MINOR 40, `SURFACES_MINOR`;
+  // for a game declaring an older `engine.minor` the import throws a
+  // TypeError as the module evaluates). An engine extension: three.js has
+  // no generators. Ported from Solstice's procgen (MIT,
+  // licenses/LICENSE-solstice): tiling PBR maps of a library of surfaces
+  // by name and seed, built from their real shape in metres (stones,
+  // blades, cracks grown as drying mud cracks); meadows of folded,
+  // tapering, arching grass blades with rosette and clover weeds and
+  // flowers, from `.grass` text; and Solstice's three-kind ground blend
+  // and hide-tiling as material hooks. Generated natively (the same Rust
+  // in browsers, wasm32): a name, seed and size give the same bytes on
+  // every runtime. The work is charged to the call's fuel by what it takes
+  // (a 256 map takes from under a second to several natively, by surface,
+  // and each doubling of the size four times that): make surfaces while
+  // loading or inside `engine.setBusy`.
+  import type { BufferGeometry, Color, DataTexture, MaterialHooks, MeshStandardMaterial, Vector2 } from "starhermit:scene";
+
+  /** sand, wet_sand, dirt, dried_mud, gravel, asphalt, grass, moss,
+   * forest_floor, rock, granite, snow, sandstone, marble, basalt,
+   * oak_bark, birch_bark, fir_bark, pine_bark, beech_bark. */
+  export const SURFACE_NAMES: readonly string[];
+  /** meadow, lawn, dry, tall, verge. */
+  export const GRASS_NAMES: readonly string[];
+
+  /** A surface's maps, RGBA bytes rows from the top, repeating. */
+  export class SurfaceMaps {
+    protected constructor();
+    readonly name: string;
+    readonly seed: number;
+    readonly size: number;
+    /** sRGB colour (SRGBColorSpace), cavity in alpha. */
+    readonly map: DataTexture;
+    /** Tangent-space normals as three.js reads them (x along u, y along
+     * v), the height in alpha (0 to 255 over `heightRange`). */
+    readonly normalMap: DataTexture;
+    /** Ambient occlusion, roughness and metalness in red, green and blue
+     * (`aoMap`, `roughnessMap` and `metalnessMap` at once). */
+    readonly materialMap: DataTexture;
+    readonly albedoData: Uint8Array;
+    readonly normalData: Uint8Array;
+    readonly materialData: Uint8Array;
+    /** Normal x and y, roughness and height. */
+    readonly detailData: Uint8Array;
+    /** Metres one repeat covers (4 for ground, 1 for barks). */
+    readonly tileMetres: number;
+    /** The heights the normal map's alpha spans, in metres. */
+    readonly heightRange: readonly [number, number];
+    /** The mean linear colour. */
+    readonly meanColor: Color;
+    dispose(): void;
+  }
+  export interface SurfaceOptions {
+    /** Which variation (default 0, the reference look); 0 to 2^32 - 1. */
+    seed?: number;
+    /** Texels a side: a power of two from 4 to 2048 (default 256;
+     * RangeError otherwise). */
+    size?: number;
+  }
+  /** A surface of the library (RangeError for an unknown name). */
+  export function generateSurface(name: string, options?: SurfaceOptions): SurfaceMaps;
+  export interface SurfaceMaterialOptions extends SurfaceOptions {
+    /** Hides the tiling: a turned, rescaled copy mixed in and two far
+     * larger copies varying the brightness, centred on the mean (Solstice's
+     * `hide_tiling`). 0 (default) to 1; above 0 the material has hooks and
+     * no `map`. */
+    hideTiling?: number;
+    normalScale?: number;
+  }
+  /** A MeshStandardMaterial of a surface: `map`, `normalMap`, and the
+   * material map as `aoMap`, `roughnessMap` and `metalnessMap`.
+   * `userData.tileMetres` is the metres a repeat should cover. */
+  export function createSurfaceMaterial(surface: string | SurfaceMaps, options?: SurfaceMaterialOptions): MeshStandardMaterial;
+  /** The hooks `createSurfaceMaterial` uses for `hideTiling` (for a
+   * material without a `map`; `repeat` is read every frame). */
+  export function hideTilingHooks(maps: SurfaceMaps, strength: number, repeat?: Vector2): MaterialHooks;
+
+  // A `.grass` breed: one setting a line, `#` comments, every setting
+  // defaulting to an unmown meadow's:
+  //   size 2                          the patch's edge in metres (to 64)
+  //   tufts per_m2=50 blades=8..20 height=0.22..0.55 width=0.005..0.009 lean=0.12..0.82
+  //   undergrowth per_m2=450 height=0.05..0.16
+  //   fold 0.18                       the V of each blade, against its width
+  //   normals_up 0.3                  normals leaned up, lit as a field
+  //   variants 0.45,0.3,0.25,0        weights of the atlas's colour variants
+  //   dry 0.08                        share of dead blades
+  //   colors r,g,b r,g,b r,g,b r,g,b  linear albedo of each variant (last dry)
+  //   weed kind=rosette|clover per_m2= leaves=a..b length=a..b width= stalk=a..b
+  //        flowers= flower_height=a..b flower_size= leaf=r,g,b flower=r,g,b centre=r,g,b
+  // (at most 16 weed lines; densities not negative).
+  /** A breed (a built-in name or `.grass` text) in canonical form:
+   * every setting, no comments; parsing it again gives the same text.
+   * SyntaxError naming the line at fault. */
+  export function parseGrass(breed: string): string;
+  /** A built-in breed's file, or null. */
+  export function grassText(name: string): string | null;
+  export interface GrassOptions {
+    /** Which patch (default 0). */
+    seed?: number;
+    /** The atlas's texels a side (default 256). */
+    atlasSize?: number;
+  }
+  /** A patch of grass that lays edge to edge with copies of itself. */
+  export interface Grass {
+    /** The ground at y 0, spanning 0..size in x and z. Its `custom`
+     * attribute holds, for a wind hook, each vertex's plant pivot (x, y, z)
+     * and how far up the plant it is (w: 0 at the pivot, 1 at the top).
+     * Blades rise from y 0, so `starhermit:weather`'s grass sway (kind
+     * "grass") bends them as it is. */
+    readonly geometry: BufferGeometry;
+    /** Two-sided, with the atlas as `map`, `roughnessMap` and `aoMap`. */
+    readonly material: MeshStandardMaterial;
+    readonly atlas: SurfaceMaps;
+    readonly size: number;
+    readonly text: string;
+  }
+  /** Grows a patch: lay it as an InstancedMesh every `size` metres and
+   * give it levels with `generateLods(mesh, { thin: true })`, which thins
+   * the blades with distance while keeping the area they cover. At most
+   * 4,000,000 vertices (RangeError). */
+  export function createGrass(breed: string, options?: GrassOptions): Grass;
+
+  export type TerrainLayer = string | SurfaceMaps;
+  export interface TerrainMaterialOptions {
+    layers: readonly [TerrainLayer, TerrainLayer, TerrainLayer];
+    seed?: number;
+    /** Texels a side of named layers (default 256, at most 1024). */
+    size?: number;
+    /** Repeats a metre of each (default 1 / tileMetres). */
+    scales?: readonly [number, number, number];
+    /** 0 to 1 (default 0.6). */
+    hideTiling?: number;
+    /** How much each kind's relief counts against its share (0.5). */
+    relief?: number;
+    /** Over how much of the leading score the others show (0.25). */
+    depth?: number;
+    /** How far noise breaks borders up (0.6). */
+    breakup?: number;
+    /** "full" (default), "reduced" (no hide-tiling taps) or "minimal"
+     * (each kind's mean colour, no textures). */
+    quality?: "full" | "reduced" | "minimal";
+  }
+  /** ENGINE EXTENSION: ground of three kinds blended (Solstice's
+   * `MATERIAL_BLENDS`): a MeshStandardMaterial with hooks reading each
+   * vertex's shares of the kinds from the geometry's `custom` attribute
+   * (x, y, z, normalized; zeros mean the first). Every kind is laid by the
+   * world's x and z; where kinds meet noise breaks the border into tongues
+   * and islands a metre or two across, and what stands proud (by its
+   * cavity) shows first. Two array textures (the layers stacked), within
+   * WebGL2's limits on every backend. `userData.surfacesTier` is the
+   * quality drawn: when the image budget refuses the textures it is
+   * "minimal". */
+  export function createTerrainMaterial(options: TerrainMaterialOptions): MeshStandardMaterial;
+}
+
+// ===========================================================================
+declare module "starhermit:controls" {
+  // Player controllers and camera rigs (since API_MINOR 42,
+  // `CONTROLS_MINOR`; for a game declaring an older `engine.minor` the
+  // import throws a TypeError as the module evaluates). Script throughout:
+  // the same numbers natively and in browsers, and deterministic under
+  // fixed steps (smoothing is arithmetic; nothing reads a clock).
+  //
+  // three.js r185's camera controls (examples/jsm/controls, ported from
+  // three.js, MIT): OrbitControls, MapControls, PointerLockControls,
+  // FirstPersonControls and TrackballControls with three's names, defaults,
+  // methods and events ("change", "start", "end", "lock", "unlock"). There
+  // is no DOM: they listen to starhermit:input. The mouse is pointer -1, a
+  // finger its touch id; fingers on the `setTouchControls` controls, presses
+  // the game's UI took (`ui.pointerCaptured`) and the pointer's emulation of
+  // a finger (while one is down and 0.6 s after) are skipped, as the
+  // engine's gestures skip them. A wheel notch is 100 pixels (a DOM wheel's
+  // deltaY). Where three takes `domElement`, an omitted one connects to the
+  // window (`windowElement`, sized by `frame()`); `null` constructs them
+  // disconnected until `connect()`; an object with `clientWidth`,
+  // `clientHeight` and `getBoundingClientRect()` takes presses only inside
+  // its rectangle. Engine additions: a gamepad (`gamepadSlot`, default 0;
+  // null turns it off), read in `update(delta)`; PointerLockControls also
+  // look with a dragged finger (`touchLook`), as touch screens have no
+  // pointer lock.
+  import type { Camera, EventDispatcher, Object3D, Quaternion, Vector3 } from "starhermit:scene";
+  import type { PhysicsWorld, RigidBody, Collider, CharacterController } from "starhermit:physics";
+
+  export const MOUSE: { readonly LEFT: 0; readonly MIDDLE: 1; readonly RIGHT: 2; readonly ROTATE: 0; readonly DOLLY: 1; readonly PAN: 2 };
+  export const TOUCH: { readonly ROTATE: 0; readonly PAN: 1; readonly DOLLY_PAN: 2; readonly DOLLY_ROTATE: 3 };
+  /** The window as the controls' element. */
+  export const windowElement: {
+    readonly clientWidth: number;
+    readonly clientHeight: number;
+    getBoundingClientRect(): { left: number; top: number; width: number; height: number; right: number; bottom: number };
+  };
+  /** three's `Controls` (src/extras/Controls.js). */
+  export class Controls extends EventDispatcher {
+    constructor(object: Camera, domElement?: unknown);
+    object: Camera;
+    domElement: unknown;
+    enabled: boolean;
+    state: number;
+    keys: any;
+    mouseButtons: { LEFT: number | null; MIDDLE: number | null; RIGHT: number | null };
+    touches: { ONE: number | null; TWO: number | null };
+    /** The player slot whose gamepad drives it (default 0; null: none). */
+    gamepadSlot: number | null;
+    /** Stick travel ignored about the centre (default 0.15). */
+    gamepadDeadZone: number;
+    /** Whether it listens to the engine's input now. */
+    readonly connected: boolean;
+    /** Listens to the engine's input (the window by default). */
+    connect(element?: unknown): void;
+    disconnect(): void;
+    dispose(): void;
+    update(delta?: number | null): unknown;
+  }
+  export class OrbitControls extends Controls {
+    constructor(object: Camera, domElement?: unknown);
+    target: Vector3;
+    cursor: Vector3;
+    minDistance: number;
+    maxDistance: number;
+    minZoom: number;
+    maxZoom: number;
+    minTargetRadius: number;
+    maxTargetRadius: number;
+    minPolarAngle: number;
+    maxPolarAngle: number;
+    minAzimuthAngle: number;
+    maxAzimuthAngle: number;
+    enableDamping: boolean;
+    dampingFactor: number;
+    enableZoom: boolean;
+    zoomSpeed: number;
+    enableRotate: boolean;
+    rotateSpeed: number;
+    keyRotateSpeed: number;
+    enablePan: boolean;
+    panSpeed: number;
+    screenSpacePanning: boolean;
+    keyPanSpeed: number;
+    zoomToCursor: boolean;
+    autoRotate: boolean;
+    autoRotateSpeed: number;
+    keys: { LEFT: string; UP: string; RIGHT: string; BOTTOM: string };
+    /** Engine additions: radians a second a full right stick turns
+     * (default π), pixels a second the left stick pans (400), wheel pixels
+     * a second the triggers dolly (300). */
+    gamepadRotateSpeed: number;
+    gamepadPanSpeed: number;
+    gamepadZoomSpeed: number;
+    target0: Vector3;
+    position0: Vector3;
+    zoom0: number;
+    /** "grab" shows the grab cursors over the window while connected. */
+    cursorStyle: string;
+    getPolarAngle(): number;
+    getAzimuthalAngle(): number;
+    getDistance(): number;
+    /** The arrow keys pan (with Ctrl, Meta or Shift, rotate). */
+    listenToKeyEvents(domElement?: unknown): void;
+    stopListenToKeyEvents(): void;
+    saveState(): void;
+    reset(): void;
+    pan(deltaX: number, deltaY: number): void;
+    dollyIn(dollyScale: number): void;
+    dollyOut(dollyScale: number): void;
+    rotateLeft(angle: number): void;
+    rotateUp(angle: number): void;
+    /** The gamepad's part for `deltaTime` seconds (1/60 when null), then
+     * three's update; true when the camera changed. */
+    update(deltaTime?: number | null): boolean;
+  }
+  /** OrbitControls for maps: the primary button pans over the ground
+   * plane, the secondary rotates; one finger pans, two dolly and rotate. */
+  export class MapControls extends OrbitControls {}
+  export class PointerLockControls extends Controls {
+    constructor(camera: Camera, domElement?: unknown);
+    isLocked: boolean;
+    minPolarAngle: number;
+    maxPolarAngle: number;
+    pointerSpeed: number;
+    /** A finger's drag looks (default true; engine addition). */
+    touchLook: boolean;
+    /** Radians a second a full right stick turns (default 2.5). */
+    gamepadLookSpeed: number;
+    getDirection(v: Vector3): Vector3;
+    moveForward(distance: number): void;
+    moveRight(distance: number): void;
+    /** `input.requestPointerLock()`: only while handling the player's
+     * press, as browsers require (else a `NotAllowedError`). */
+    lock(unadjustedMovement?: boolean): void;
+    unlock(): void;
+    /** Looks with the right stick for `delta` seconds (engine addition). */
+    update(delta?: number | null): void;
+  }
+  export class FirstPersonControls extends Controls {
+    constructor(object: Camera, domElement?: unknown);
+    movementSpeed: number;
+    lookSpeed: number;
+    dampingFactor: number;
+    lookVertical: boolean;
+    autoForward: boolean;
+    heightSpeed: boolean;
+    heightCoef: number;
+    heightMin: number;
+    heightMax: number;
+    constrainVertical: boolean;
+    verticalMin: number;
+    verticalMax: number;
+    mouseDragOn: boolean;
+    /** Degrees a second a full right stick turns (default 120); the left
+     * stick moves as the keys do (engine addition). */
+    gamepadLookSpeed: number;
+    lookAt(x: Vector3 | number, y?: number, z?: number): this;
+    update(delta: number): void;
+    handleResize(): void;
+  }
+  export class TrackballControls extends Controls {
+    constructor(object: Camera, domElement?: unknown);
+    screen: { left: number; top: number; width: number; height: number };
+    rotateSpeed: number;
+    zoomSpeed: number;
+    panSpeed: number;
+    noRotate: boolean;
+    noZoom: boolean;
+    noPan: boolean;
+    staticMoving: boolean;
+    dynamicDampingFactor: number;
+    minDistance: number;
+    maxDistance: number;
+    minZoom: number;
+    maxZoom: number;
+    keys: [string, string, string];
+    target: Vector3;
+    keyState: number;
+    /** Measures the window again (call it when its size changes). */
+    handleResize(): void;
+    reset(): void;
+    update(delta?: number | null): void;
+  }
+
+  // -- Camera rigs (engine API) -------------------------------------------------
+  // Each rig's `update(delta)` (in onFixedUpdate, after the subject moved)
+  // places a pose, `position` and `quaternion`, from its subject and the
+  // player's look input; `applyTo(camera, alpha)` (onRender) sets a camera
+  // between the last two poses. Yaw 0 looks along -Z, positive turns left;
+  // positive pitch raises a third-person camera (it looks down) and tilts a
+  // first-person one up. A rig with a `collision` is pulled in at once when
+  // geometry comes between its pivot (`target`) and the eye, and backs out
+  // over `collisionRecoverTime`. `connect()` takes look input: pointer-lock
+  // motion, a drag with `dragButton`, a finger's drag (two fingers pinch
+  // to zoom), the wheel, and the right stick (read in `update`).
+
+  /** What a rig follows: an Object3D, a PlayerController, or anything with
+   * a `position` (and `quaternion`, `yaw`, `velocity` when it has them). */
+  export interface RigSubject {
+    readonly position: { x: number; y: number; z: number };
+    readonly quaternion?: { x: number; y: number; z: number; w: number };
+    readonly yaw?: number;
+    readonly velocity?: { x: number; y: number; z: number };
+  }
+  export interface CameraCollisionOptions {
+    /** A starhermit:physics PhysicsWorld: a sphere of `radius` is cast. */
+    world?: PhysicsWorld | null;
+    /** Or scene objects (and their children) a ray is cast against. */
+    objects?: readonly Object3D[];
+    /** The camera's clearance (default 0.2 m, at most 10). */
+    radius?: number;
+    /** The physics filter (exclude the player's body). */
+    filter?: unknown;
+  }
+  export class CameraCollision {
+    constructor(options?: CameraCollisionOptions);
+    world: PhysicsWorld | null;
+    objects: Object3D[];
+    radius: number;
+    filter: unknown;
+    /** How far from `from` toward `to` the camera is free (0 to their
+     * distance). */
+    cast(from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }): number;
+  }
+  export interface CameraRigOptions {
+    subject?: RigSubject | null;
+    /** Seconds the pivot lags the subject (default 0.1; 0 rigid). */
+    smoothTime?: number;
+    collision?: CameraCollision | null;
+    /** Seconds to back out once nothing blocks (default 0.25). */
+    collisionRecoverTime?: number;
+    yaw?: number;
+    pitch?: number;
+    /** `connect()` at once. */
+    connect?: boolean;
+  }
+  export class CameraRig extends EventDispatcher {
+    constructor(options?: CameraRigOptions);
+    readonly isCameraRig: true;
+    subject: RigSubject | null;
+    enabled: boolean;
+    readonly position: Vector3;
+    readonly quaternion: Quaternion;
+    readonly previousPosition: Vector3;
+    readonly previousQuaternion: Quaternion;
+    /** The point looked at, and the collision's pivot. */
+    readonly target: Vector3;
+    /** Degrees to set the camera's fov to, or null (default). */
+    fov: number | null;
+    yaw: number;
+    pitch: number;
+    minPitch: number;
+    maxPitch: number;
+    enableLook: boolean;
+    /** Radians a pixel of pointer or finger motion turns (0.005). */
+    lookSpeed: number;
+    /** Radians a second a full right stick turns (2.5). */
+    gamepadLookSpeed: number;
+    invertY: boolean;
+    /** The mouse button that drags the view (2 by default; OrbitRig 0;
+     * null: only pointer-lock motion). */
+    dragButton: number | null;
+    touchLook: boolean;
+    gamepadSlot: number | null;
+    gamepadDeadZone: number;
+    smoothTime: number;
+    collision: CameraCollision | null;
+    collisionRecoverTime: number;
+    /** The eye's distance the collision allowed last update (Infinity
+     * without a collision). */
+    readonly collisionDistance: number;
+    readonly connected: boolean;
+    connect(element?: unknown): void;
+    disconnect(): void;
+    dispose(): void;
+    /** Turns the view by pixels of motion, as the input would. */
+    look(dx: number, dy: number): void;
+    /** Zooms by wheel pixels (100 a notch; positive moves out). */
+    zoom(delta: number): void;
+    /** One fixed step of `delta` seconds. */
+    update(delta: number): void;
+    /** Places the pose wanted now without smoothing. */
+    reset(): void;
+    /** Sets the camera `alpha` (0 to 1, default 1) of the way from the
+     * previous pose to the last, and its fov when `fov` is set. */
+    applyTo(camera: Camera, alpha?: number): void;
+  }
+  /** Third person behind the subject, turned by the player; zooms between
+   * `minDistance` and `maxDistance`; `autoAlign` seconds without input
+   * swing it behind the subject's heading (default null: never). */
+  export class FollowRig extends CameraRig {
+    constructor(options?: CameraRigOptions & { distance?: number; minDistance?: number; maxDistance?: number; height?: number; autoAlign?: number | null });
+    distance: number;
+    minDistance: number;
+    maxDistance: number;
+    /** The pivot above the subject (default 1.5). */
+    height: number;
+    zoomSpeed: number;
+    autoAlign: number | null;
+    alignTime: number;
+  }
+  /** Behind the subject's heading with lag: the heading follows over
+   * `rotationLag` seconds, the place on a spring of `positionLag`; look
+   * input swings it aside and it eases back. */
+  export class ChaseRig extends CameraRig {
+    constructor(options?: CameraRigOptions & { distance?: number; height?: number; lookHeight?: number; rotationLag?: number; positionLag?: number; lookAhead?: number });
+    distance: number;
+    height: number;
+    lookHeight: number;
+    rotationLag: number;
+    positionLag: number;
+    /** Seconds of the subject's velocity the look point leads by. */
+    lookAhead: number;
+    lookYaw: number;
+  }
+  /** Orbits the subject (or `center` without one); `autoRotate` radians a
+   * second. */
+  export class OrbitRig extends CameraRig {
+    constructor(options?: CameraRigOptions & { distance?: number; minDistance?: number; maxDistance?: number; height?: number; center?: { x: number; y: number; z: number } });
+    distance: number;
+    minDistance: number;
+    maxDistance: number;
+    height: number;
+    readonly center: Vector3;
+    zoomSpeed: number;
+    autoRotate: number;
+  }
+  /** The subject's eyes, `eyeHeight` (1.6) above it. */
+  export class FirstPersonRig extends CameraRig {
+    constructor(options?: CameraRigOptions & { eyeHeight?: number });
+    eyeHeight: number;
+  }
+  /** High above at a steep pitch (default 1.1) and fixed yaw; zooms; look
+   * input off unless `enableLook`. */
+  export class TopDownRig extends CameraRig {
+    constructor(options?: CameraRigOptions & { distance?: number; minDistance?: number; maxDistance?: number; height?: number });
+    distance: number;
+    minDistance: number;
+    maxDistance: number;
+    /** The pivot above the subject (default 1). */
+    height: number;
+    zoomSpeed: number;
+  }
+  /** A side view along -Z from `distance` on +Z: follows x and y past a
+   * dead zone, leads along the subject's horizontal motion. */
+  export class SideScrollerRig extends CameraRig {
+    constructor(options?: CameraRigOptions & { distance?: number; height?: number; lookAhead?: number; lookAheadSpeed?: number; deadZoneX?: number; deadZoneY?: number });
+    distance: number;
+    height: number;
+    lookAhead: number;
+    lookAheadSpeed: number;
+    deadZoneX: number;
+    deadZoneY: number;
+  }
+  /** Drives a camera from one rig, blending to another on `setRig` (both
+   * update while blending). Events: "rigchange" { rig, previous },
+   * "blendend" { rig }. */
+  export class CameraDirector extends EventDispatcher {
+    constructor(camera: Camera, rig?: CameraRig | null);
+    readonly camera: Camera;
+    readonly rig: CameraRig | null;
+    readonly blending: boolean;
+    readonly blend: number;
+    /** Seconds a switch blends over (0.6). */
+    blendTime: number;
+    blendEasing: (t: number) => number;
+    readonly position: Vector3;
+    readonly quaternion: Quaternion;
+    /** Resets `rig` and blends to it over `seconds` (0 cuts); `keepYaw`
+     * (default true) starts it at the old rig's yaw. */
+    setRig(rig: CameraRig, seconds?: number, keepYaw?: boolean): void;
+    update(delta: number): void;
+    apply(alpha?: number): void;
+  }
+  /** A critically damped spring toward `target` (about `smoothTime`
+   * seconds); `velocity.value` is kept between calls. */
+  export function smoothDamp(current: number, target: number, velocity: { value: number }, smoothTime: number, delta: number): number;
+  export function smoothDampVector(current: Vector3, target: Vector3, velocity: Vector3, smoothTime: number, delta: number): Vector3;
+  export function smoothDampAngle(current: number, target: number, velocity: { value: number }, smoothTime: number, delta: number): number;
+  export function smoothstep(t: number): number;
+
+  // -- PlayerController ---------------------------------------------------------
+  export interface PlayerControllerOptions {
+    /** Its feet (default the origin). */
+    position?: { x: number; y: number; z: number } | ArrayLike<number>;
+    yaw?: number;
+    /** Capsule radius (0.35) and full height (1.8). */
+    radius?: number;
+    height?: number;
+    /** m/s, defaults 4 and 7 (at most 100). */
+    walkSpeed?: number;
+    runSpeed?: number;
+    /** Metres a jump rises (1.2). */
+    jumpHeight?: number;
+    /** m/s² down (default the world's gravity). */
+    gravity?: number;
+    /** m/s² toward the wanted speed (40), and its share in the air (0.3). */
+    acceleration?: number;
+    airControl?: number;
+    maxFallSpeed?: number;
+    /** Radians (π/4 and 50°), as the CharacterController's. */
+    maxSlopeClimbAngle?: number;
+    minSlopeSlideAngle?: number;
+    /** The tallest step climbed (0.35 m) and the snap down to the ground
+     * (0.3 m); 0 turns either off. */
+    stepHeight?: number;
+    snapToGround?: number;
+    /** Seconds a jump still works after walking off a ledge (0.12), and a
+     * press before landing is kept (0.12). */
+    coyoteTime?: number;
+    jumpBufferTime?: number;
+    /** Radians a second it turns toward its motion (12; 0 keeps its yaw). */
+    turnSpeed?: number;
+    /** Placed by `sync`. */
+    object?: Object3D | null;
+    /** Kilograms with which it pushes dynamic bodies (default null). */
+    pushMass?: number | null;
+    /** The physics query filter its moves use. */
+    filter?: unknown;
+  }
+  /** A walking, running, jumping character on a starhermit:physics world:
+   * a kinematic capsule (`body`, `collider`) moved by the world's
+   * CharacterController (`controller`: slopes, steps, ground snapping,
+   * sliding along walls), with its own acceleration, air control, gravity,
+   * coyote time and jump buffer. Each fixed step: set `input` (or
+   * `readActions`), `update(dt)`, then `world.step(dt)`; `sync(alpha)` in
+   * onRender. Events: "jump", "land". */
+  export class PlayerController extends EventDispatcher {
+    constructor(world: PhysicsWorld, options?: PlayerControllerOptions);
+    readonly world: PhysicsWorld;
+    readonly body: RigidBody;
+    readonly collider: Collider;
+    readonly controller: CharacterController;
+    readonly radius: number;
+    readonly height: number;
+    readonly position: Vector3;
+    readonly previousPosition: Vector3;
+    readonly velocity: Vector3;
+    yaw: number;
+    readonly quaternion: Quaternion;
+    grounded: boolean;
+    jumping: boolean;
+    running: boolean;
+    /** Moves are relative to this heading (a rig's `yaw`), else the
+     * world's axes (forward -Z). */
+    viewYaw: number | null;
+    /** x right and y forward (-1..1, held to the unit circle); a press of
+     * `jump` jumps; `run` runs. */
+    readonly input: { x: number; y: number; jump: boolean; run: boolean };
+    walkSpeed: number;
+    runSpeed: number;
+    jumpHeight: number;
+    gravity: number;
+    acceleration: number;
+    airControl: number;
+    maxFallSpeed: number;
+    coyoteTime: number;
+    jumpBufferTime: number;
+    turnSpeed: number;
+    stepHeight: number;
+    snapToGround: number;
+    object: Object3D | null;
+    filter: unknown;
+    /** Reads `input` from the manifest's actions (each optional). */
+    readActions(actions: { forward?: string; backward?: string; left?: string; right?: string; jump?: string; run?: string }, slot?: number): void;
+    /** Asks for a jump (kept for `jumpBufferTime`). */
+    jump(): void;
+    update(delta: number): void;
+    positionAt(alpha: number, target?: Vector3): Vector3;
+    sync(alpha?: number): void;
+    teleport(position: { x: number; y: number; z: number } | ArrayLike<number>, yaw?: number): void;
+    /** Removes its body from the world. */
+    dispose(): void;
+  }
+
+  // -- The engine's movement actions (since API_MINOR 51,
+  // `MOVEMENT_ACTIONS_MINOR`; undefined for older games) ----------------
+  // `engine.movement=` in starhermit.txt adds them to the game's actions:
+  // `walk` (forward, back, left, right, fast), `fly` (those, up and down) or
+  // their names (`engine.movement=move_up,move_down`), comma-separated. They
+  // follow the game's own `control.*` actions, the first beginning a
+  // "Movement" group (unless `engine.group.<action>=` names another), and
+  // show and rebind in Options › Controls as the game's do. Defaults:
+  // forward KeyW+ArrowUp (left stick up), back KeyS+ArrowDown (stick down),
+  // left KeyA+ArrowLeft (stick left), right KeyD+ArrowRight (stick right),
+  // up Space+KeyE (right trigger), down KeyC+KeyQ+ControlLeft (left trigger),
+  // fast ShiftLeft+ShiftRight (left stick press). A name the game declares
+  // itself (`control.move_up=KeyR | Rise`) stays the game's; the game's
+  // `engine.gamepad.<action>=` lines apply to the added actions too, and a
+  // default gamepad control another of its actions has is left out.
+  /** The movement actions' names. */
+  export const MOVEMENT_ACTIONS: {
+    readonly forward: "move_forward";
+    readonly back: "move_back";
+    readonly left: "move_left";
+    readonly right: "move_right";
+    readonly up: "move_up";
+    readonly down: "move_down";
+    readonly fast: "move_fast";
+  };
+  /** `PlayerController.readActions`' names for `engine.movement=walk`
+   * (`run` is `move_fast`). */
+  export const WALK_ACTIONS: {
+    readonly forward: "move_forward";
+    readonly backward: "move_back";
+    readonly left: "move_left";
+    readonly right: "move_right";
+    readonly run: "move_fast";
+  };
+  export interface Movement {
+    /** -1..1: right minus left and forward minus back, held to the unit
+     * circle together (a diagonal on keys is 0.7071 each). */
+    right: number;
+    forward: number;
+    /** -1..1: up minus down. */
+    up: number;
+    /** `move_fast` held. */
+    fast: boolean;
+  }
+  /** The movement actions for player `slot` (default 0) this frame, written
+   * into `target` when given (no allocation) or a new object: a gamepad's
+   * stick and triggers give fractions, keys whole steps. An action the
+   * manifest does not declare reads 0 (`walk`'s up and down). */
+  export function readMovement(slot?: number, target?: Movement): Movement;
+
+  // -- TransformGizmo (since API_MINOR 55, `TRANSFORM_GIZMO_MINOR`;
+  // undefined for older games) -------------------------------------------
+  export type TransformGizmoMode = "translate" | "rotate" | "scale";
+  export type TransformGizmoSpace = "world" | "local";
+  /** An axis, a plane's two axes (translate only), or the centre's handle
+   * (translate: in the view's plane; scale: every axis alike). */
+  export type TransformGizmoHandle = "x" | "y" | "z" | "xy" | "yz" | "xz" | "center";
+  /** Handles drawn over an object (a mesh, a light, a `VolumeEffect`, a
+   * `LevelSetSurface`: anything with a position, quaternion and scale) that
+   * the mouse's first button or a finger drags to move, turn or scale it:
+   * the same size on the screen at any distance, drawn over everything.
+   *
+   *     const gizmo = new TransformGizmo(camera);
+   *     scene.add(gizmo.helper);
+   *     gizmo.attach(volume);
+   *     gizmo.addEventListener("dragging-changed", (e) => (orbit.enabled = !e.value));
+   *     onRender(() => gizmo.update());
+   *
+   * Make it before the OrbitControls of the same window, so the press that
+   * takes a handle turns them off first. Picking and dragging are the
+   * pointer's ray and the handles' places on the screen: nothing in the
+   * scene is raycast, and the numbers are the same natively and in
+   * browsers. A handle that cannot be dragged is hidden (an axis toward the
+   * camera, a plane edge on). Escape, a cancelled touch, `detach`,
+   * `disconnect`, `attach` of another object and a change of `mode` or
+   * `space` end a drag with the object as it was.
+   *
+   * Events: "change" (redraw: the handle or the object changed),
+   * "objectChange" (the object was dragged), "start" and "end" (`handle`,
+   * `mode`) and "dragging-changed" (`value`). */
+  export class TransformGizmo extends Controls {
+    /** TypeError for something that is no camera. */
+    constructor(camera: Camera, domElement?: unknown);
+    /** The handles: add them to the scene itself. */
+    readonly helper: Object3D;
+    /** The object it moves. */
+    readonly target: Object3D | null;
+    /** The handle under the mouse, or being dragged. */
+    readonly handle: TransformGizmoHandle | null;
+    readonly dragging: boolean;
+    /** "translate" by default. */
+    mode: TransformGizmoMode;
+    /** Whose axes: the world's (default) or the object's own. Scaling is
+     * always along its own. */
+    space: TransformGizmoSpace;
+    /** The handles' length as a share of the view's height (0.01 to 1;
+     * default 0.16). */
+    size: number;
+    /** Steps of how far a drag moves (world units) and turns (radians), and
+     * of the scale it sets; null (default) for none. */
+    translationSnap: number | null;
+    rotationSnap: number | null;
+    scaleSnap: number | null;
+    /** Which axes have handles (default true). */
+    showX: boolean;
+    showY: boolean;
+    showZ: boolean;
+    attach(target: Object3D): this;
+    detach(): this;
+    /** Ends a drag with the object as it was before it. */
+    cancel(): void;
+    /** Places the handles: each frame, after the camera and the object
+     * moved. */
+    update(): void;
+    /** Removes the handles and frees their materials. */
+    dispose(): void;
+  }
+}
+
+declare module "starhermit:nav" {
+  // Navigation for game agents (since API_MINOR 42, `NAV_MINOR`; for a game
+  // declaring an older `engine.minor` the import throws a TypeError as the
+  // module evaluates). An engine extension: three.js has no navigation.
+  // Run natively (starhermit-nav), so a mesh, a path and a crowd come to the
+  // same bits natively and in browsers. Y is up.
+  //
+  // A NavMesh is built from triangles: they are voxelised (cellSize across,
+  // cellHeight up), the floors an agent of agentHeight can stand on (no
+  // steeper than agentMaxSlope, steps of at most agentMaxClimb to their
+  // neighbours) are kept, those nearer an edge (a wall, a drop) than
+  // agentRadius are dropped, and the rest are covered by planar convex
+  // polygons. Bake one with toBytes and ship it; NavMesh.fromBytes reads it
+  // back (checked). Queries: A* over the polygons with string pulling,
+  // area costs and areas left out (NavQueryFilter), off-mesh links (jumps,
+  // drops, ladders), the nearest point, a ray cast along the mesh, random
+  // points. NavGrid is A* over a 2D grid for tile games; Crowd steers
+  // agents along paths (arrival, separation, collision, links).
+  //
+  // Bounds: a build takes at most 1,048,576 triangles and a voxel grid of
+  // 4,194,304 columns; at most 16 meshes (1,048,576 polygons in all), 16
+  // grids (8,388,608 cells in all, 4096 a side), 8 crowds (256 agents
+  // each) and 64 filters at once (a RangeError past them; dispose() lets
+  // one go). A path opens at most maxNodes polygons (4096 by default, at
+  // most 65,536); a crowd plans at most 8 paths an update.
+  //
+  // Fuel: a build about 20 instructions a triangle, 10 a voxel interval
+  // and 100 a polygon (a 20 m room at 0.3 m cells about 60,000); a path
+  // about 30 a polygon opened; a crowd's update about 150 an agent plus
+  // its searches.
+
+  type Vec3Like = ArrayLike<number> | { x: number; y: number; z: number };
+  export interface NavPoint { x: number; y: number; z: number }
+  /** The area walkable triangles and links get unless given another (63). */
+  export const NAV_WALKABLE_AREA: 63;
+
+  export interface NavMeshBuildOptions {
+    /** Voxel width and depth (default 0.3) and height (0.2), world units. */
+    cellSize?: number;
+    cellHeight?: number;
+    /** The agent: height (2), radius (0.6), highest step (0.9), steepest
+     * slope in degrees (45). */
+    agentHeight?: number;
+    agentRadius?: number;
+    agentMaxClimb?: number;
+    agentMaxSlope?: number;
+    /** Islands of fewer than this many cells squared are dropped (8). */
+    regionMinSize?: number;
+    /** The most cells a polygon spans in x or z (64; 1 to 256). */
+    maxPolySize?: number;
+    /** How far a floor may be from its polygon's plane (0.4). */
+    heightError?: number;
+    /** The region built (default: the triangles' bounds). */
+    bounds?: { min: Vec3Like; max: Vec3Like };
+    /** Boxes whose walkable floors take an area id (1 to 63; 0 cuts them out). */
+    areaBoxes?: { min: Vec3Like; max: Vec3Like; area: number }[];
+    /** An area id a triangle (0 unwalkable; default 63, NAV_WALKABLE_AREA). */
+    areas?: ArrayLike<number>;
+  }
+  export interface NavMeshBuildStats { width: number; depth: number; spans: number; floors: number; walkable: number; polygons: number }
+  /** What a path point is: an off-mesh link's ends are points of their own. */
+  export type NavPathPointType = "start" | "corner" | "offMeshStart" | "offMeshEnd" | "end";
+  export interface NavPathPoint extends NavPoint {
+    type: NavPathPointType;
+    /** The off-mesh link's index (offMeshStart, offMeshEnd), else -1. */
+    link: number;
+  }
+  export interface NavPath {
+    points: NavPathPoint[];
+    /** No way to the goal (or maxNodes spent): the path ends at the
+     * reachable point nearest it. */
+    partial: boolean;
+  }
+  export interface NavRaycastHit {
+    /** Whether a wall stopped it; `t` is how far along (Infinity if not). */
+    hit: boolean;
+    t: number;
+    point: NavPoint;
+    /** The wall's normal, facing back at the ray. */
+    normal: NavPoint;
+  }
+  export interface NavQueryOptions {
+    filter?: NavQueryFilter;
+    /** Half sizes of the box an end is looked for in (default from the
+     * agent: twice its radius across, its height up and down). */
+    extents?: Vec3Like;
+    maxNodes?: number;
+    /** The most points a path has (256, at most 1024). */
+    maxPoints?: number;
+  }
+
+  /** Area costs (each unit of distance in an area costs so much; 1 by
+   * default) and the areas a query walks (all but 0 by default). */
+  export class NavQueryFilter {
+    constructor();
+    setAreaCost(areaId: number, cost: number): this;
+    getAreaCost(areaId: number): number;
+    setAreaIncluded(areaId: number, included: boolean): this;
+    isAreaIncluded(areaId: number): boolean;
+    dispose(): void;
+  }
+
+  export class NavMesh {
+    private constructor();
+    /** Builds from triangles: three numbers a vertex, three indices a
+     * triangle (or none: the vertices in threes). Triangles facing up
+     * (counter-clockwise seen from above, three.js's front faces) are
+     * walkable. A TypeError for bad input, a RangeError when too big. */
+    static fromTriangles(positions: ArrayLike<number>, indices?: ArrayLike<number> | null, options?: NavMeshBuildOptions): NavMesh;
+    /** Builds from the Meshes and InstancedMeshes under `object` (and it),
+     * in world space; `filter` chooses which meshes count. */
+    static fromObject(object: import("starhermit:scene").Object3D, options?: NavMeshBuildOptions & { filter?: (mesh: import("starhermit:scene").Mesh) => boolean }): NavMesh;
+    /** A mesh baked by `toBytes` (a TypeError when the bytes are not one). */
+    static fromBytes(bytes: ArrayBuffer | ArrayBufferView): NavMesh;
+    /** The mesh and its off-mesh links as bytes. */
+    toBytes(): Uint8Array;
+    /** What the build came to (null for a mesh read from bytes). */
+    readonly buildStats: NavMeshBuildStats | null;
+    readonly polygonCount: number;
+    readonly vertexCount: number;
+    readonly offMeshLinkCount: number;
+    readonly bounds: { min: NavPoint; max: NavPoint };
+    readonly agent: { cellSize: number; radius: number; height: number; maxClimb: number };
+    /** An off-mesh link from `start` to `end`, each end joining the mesh
+     * within `radius` (1); both ways unless `bidirectional` is false; its
+     * cost is its length times its area's (63 by default). `joined` is
+     * false when an end found no polygon: the link is never taken. */
+    addOffMeshLink(start: Vec3Like, end: Vec3Like, options?: { radius?: number; bidirectional?: boolean; area?: number; userId?: number }): { index: number; joined: boolean };
+    /** The cheapest path's corners from `start` to `end`; null when an end
+     * is off the mesh. */
+    findPath(start: Vec3Like, end: Vec3Like, options?: NavQueryOptions): NavPath | null;
+    findNearestPoint(point: Vec3Like, options?: NavQueryOptions): NavPoint | null;
+    /** A ray along the mesh from `start` (snapped to it) towards `end`. */
+    raycast(start: Vec3Like, end: Vec3Like, options?: { filter?: NavQueryFilter }): NavRaycastHit | null;
+    /** A point on the mesh, uniform by area, from three draws of `random`
+     * (Math.random by default; pass a seeded one to repeat). */
+    randomPoint(random?: () => number, options?: { filter?: NavQueryFilter }): NavPoint | null;
+    /** For a debug view: edges between polygons, walls and links (six
+     * floats a segment), the polygons as triangles (nine floats each) and
+     * each triangle's area. */
+    debugGeometry(): { edges: Float32Array; walls: Float32Array; links: Float32Array; triangles: Float32Array; areas: Uint8Array };
+    dispose(): void;
+  }
+
+  /** A debug view of a mesh as a Group of the scene module passed (`import
+   * * as SCENE from "starhermit:scene"`; starhermit:nav does not import it,
+   * so a 2D game using only NavGrid gets no 3D scene): the polygons
+   * coloured by area, `fillOpacity` (0.35) see-through, their edges, the
+   * walls and the links, `lift` (0.05) above the mesh. */
+  export function createNavMeshHelper(navMesh: NavMesh, SCENE: typeof import("starhermit:scene"), options?: { lift?: number; fillOpacity?: number }): import("starhermit:scene").Group;
+
+  export interface NavGridPathOptions {
+    /** Eight ways (true, the default; never cutting a blocked corner) or four. */
+    diagonal?: boolean;
+    /** Drop corners a straight line of open cells joins (false). A path
+     * whose smoothing walks over 67,108,864 cells of line-of-sight checks
+     * in all is refused (a RangeError): smooth shorter paths. */
+    smooth?: boolean;
+    /** The most cells opened (65,536; at most 1,048,576). */
+    maxNodes?: number;
+  }
+  export interface NavGridPath { cells: [number, number][]; cost: number; partial: boolean }
+  /** A 2D grid for tile games: each cell a cost, 0 blocked, 1 to 255 what
+   * a step into it costs (√2 times that diagonally). All 1 at first. */
+  export class NavGrid {
+    constructor(width: number, height: number);
+    readonly width: number;
+    readonly height: number;
+    setCost(x: number, y: number, cost: number): this;
+    getCost(x: number, y: number): number;
+    setBlocked(x: number, y: number, blocked?: boolean): this;
+    fill(x: number, y: number, width: number, height: number, cost: number): this;
+    /** Every cell's cost, row by row. */
+    setCosts(costs: ArrayLike<number>): this;
+    getCosts(): Uint8Array;
+    /** The cheapest path's cells by A* (octile distance); partial when the
+     * goal cannot be reached, null when the start is blocked. */
+    findPath(startX: number, startY: number, goalX: number, goalY: number, options?: NavGridPathOptions): NavGridPath | null;
+    dispose(): void;
+  }
+
+  export type CrowdAgentState = "idle" | "walking" | "offMesh" | "arrived";
+  export interface CrowdAgentParams {
+    radius?: number;
+    /** Metres a second (3.5) and a second squared (8). */
+    maxSpeed?: number;
+    maxAcceleration?: number;
+    /** How hard it keeps from others (2; 0 not at all). */
+    separation?: number;
+    /** It slows within this of its target (1.5). */
+    slowingDistance?: number;
+  }
+  export interface CrowdAgent {
+    id: number;
+    position: NavPoint;
+    velocity: NavPoint;
+    state: CrowdAgentState;
+    /** The off-mesh link it is on, else -1. */
+    link: number;
+  }
+  /** Agents walking a NavMesh: each steers for its path's next corner,
+   * slows to a stop at its target, keeps apart from others (to the right
+   * of one coming at it), is pushed out of others it overlaps, slides along
+   * walls and is carried along off-mesh links at its top speed. */
+  export class Crowd {
+    constructor(navMesh: NavMesh, options?: { filter?: NavQueryFilter });
+    /** An agent at the mesh's point nearest `position`; its id, or -1. */
+    addAgent(position: Vec3Like, params?: CrowdAgentParams): number;
+    removeAgent(id: number): void;
+    /** Sends it to `target` (null stops it). */
+    setTarget(id: number, target: Vec3Like | null): void;
+    /** Moves every agent on (from onFixedUpdate, say; at most a second). */
+    update(seconds: number): void;
+    getAgent(id: number): CrowdAgent | null;
+    readonly agentIds: number[];
+    dispose(): void;
+  }
+}
+
+declare module "starhermit:voxel" {
+  // Destructible voxel levels (since API_MINOR 42, `VOXEL_MINOR`; for a
+  // game declaring an older `engine.minor` the import throws a TypeError as
+  // the module evaluates). An engine extension: three.js has no voxels.
+  // The voxels live natively (starhermit-voxel), in chunks of 16³ voxels,
+  // a byte each: 0 empty, 1 to 255 an entry of the world's palette (its
+  // colour, hardness, density and anchoring). Edits are integer and IEEE
+  // basic arithmetic, so the same edits give the same voxels, meshes and
+  // islands natively and in browsers (lockstep games can send edits, not
+  // voxels). After ThreeRT's voxel engine design (docs/VOXEL.md, MIT).
+  //
+  //   const physics = new PhysicsWorld();
+  //   const level = new VoxelWorld({ size: [128, 64, 128], voxelSize: 0.25, physics,
+  //     palette: { 1: { color: 0x7a7a7a, hardness: 0.3 }, 2: { color: 0xb05a3c } },
+  //     effects: { dust: dustEmitter, volumes: volumeEffects } });
+  //   level.fillBox([-8, 0, -8], [8, 0.5, 8], 1);
+  //   level.rebuild();
+  //   scene.add(level);
+  //   onFixedUpdate((dt) => { level.update(dt); physics.step(dt); });
+  //   onRender((alpha) => physics.sync(alpha));
+  //   level.explode(hit.point, 1.5);
+  //
+  // Each chunk is drawn as a Mesh of its greedy rectangles (one palette
+  // entry each, the colour as vertex colours), meshed again only when an
+  // edit touched it or a neighbour's face, at most `maxChunkMeshes` an
+  // update; with `physics` the same triangles are the chunk's static
+  // trimesh collider, which bodies and CharacterControllers stand on.
+  // After edits, `update` searches from what was taken out for voxels no
+  // chain of face-sharing voxels joins to an anchor (the floor layer, y =
+  // 0, with `anchorFloor`, or an `anchor` material): each such island
+  // leaves the grid as a dynamic body (a compound of boxes merged from its
+  // voxels, or their hull past `islands.maxBoxes`) with its own mesh, or
+  // as dust when smaller than `islands.minBodyVoxels`. Every search stops
+  // at `islands.maxVoxels` (a larger part stays put) and an update takes
+  // out at most `islands.maxPerUpdate` islands (the rest wait). Debris
+  // bodies last `debris.lifetime` seconds; past `debris.maxBodies` the
+  // oldest goes. Keep the VoxelWorld (a Group) at the scene's origin,
+  // unturned and unscaled: `origin` and `voxelSize` place the voxels.
+  import type { ColorInput, Group, Material, Mesh, ParticleEmitter } from "starhermit:scene";
+  import type { PhysicsWorld, RigidBody } from "starhermit:physics";
+
+  /** A vector: anything with x, y and z, or [x, y, z]. */
+  export type VectorLike = { x: number; y: number; z: number } | ArrayLike<number>;
+  /** "set" (default): every voxel becomes the material (0 clears); "add":
+   * only empty voxels; "paint": only solid ones change material. */
+  export type VoxelFill = "set" | "add" | "paint";
+
+  /** A palette entry. */
+  export interface VoxelMaterial {
+    /** Default 0xcccccc. */
+    color?: ColorInput;
+    /** 0 to 1000 (default 0): what an explosion's damage must reach. */
+    hardness?: number;
+    /** kg/m³ (default 2000), 0 to 100,000: debris bodies' mass. */
+    density?: number;
+    /** Holds up what it touches, wherever it is (bedrock, a wall's
+     * fixing). Default false. */
+    anchor?: boolean;
+    /** No explosion or cut takes it (boxes and spheres still do). */
+    indestructible?: boolean;
+  }
+
+  /** What `explode` fires: the game's own emitters and volumes (nothing
+   * else is drawn). Bursts stay within 128 an update. */
+  export interface VoxelEffects {
+    /** Bursts at voxels the blast took out, each in its voxel's colour
+     * (also a puff for islands too small to be bodies). */
+    dust?: ParticleEmitter | null;
+    /** Particles across the dust bursts (default 48, at most 4096) and
+     * bursts an explosion (default 16, at most 64). */
+    dustPerExplosion?: number;
+    dustBursts?: number;
+    /** A burst at the centre of `radius × smokePerMetre` (default 12). */
+    smoke?: ParticleEmitter | null;
+    smokePerMetre?: number;
+    fire?: ParticleEmitter | null;
+    firePerMetre?: number;
+    /** A starhermit:volume VolumeEffects: `create(volumePreset, ...)`
+     * (default "explosion") sized to the blast, at most `maxVolumes`
+     * (default 4) alive; spent ones are disposed of. */
+    volumes?: { create(preset: any, position?: readonly [number, number, number], overrides?: any): any } | null;
+    volumePreset?: string;
+    maxVolumes?: number;
+  }
+
+  export interface VoxelWorldOptions {
+    /** Voxels a side: 1 to 1024 each, at most 16,777,216 in all (a game's
+     * worlds: 8 at once, 33,554,432 voxels together). */
+    size: VectorLike;
+    /** Metres (default 0.25). */
+    voxelSize?: number;
+    /** The corner of voxel (0, 0, 0) (default the origin). */
+    origin?: VectorLike;
+    /** Layer y = 0 holds things up and the ground below it is solid (no
+     * faces drawn down). Default true. */
+    anchorFloor?: boolean;
+    /** Entries by index (1 to 255), or an array (index 0 skipped). */
+    palette?: Record<number, VoxelMaterial> | readonly VoxelMaterial[];
+    /** Default a MeshStandardMaterial with `vertexColors`. */
+    material?: Material;
+    /** The world chunks collide in and debris falls in. */
+    physics?: PhysicsWorld | null;
+    /** Chunks meshed an update (default 16, 1 to 4096). */
+    maxChunkMeshes?: number;
+    /** Edits between two updates (default 32, 1 to 1024; a RangeError
+     * past it). Edits before the first update (building the level) are
+     * not counted. */
+    maxEditsPerUpdate?: number;
+    /** Each chunk a LOD: half detail (2 voxels a cell) from the first
+     * distance, a quarter from the second. */
+    lod?: { distances: readonly number[] } | null;
+    islands?: {
+      /** The largest island taken out (default 16,384, at most 131,072). */
+      maxVoxels?: number;
+      /** Islands an update takes out (default 8, at most 64). */
+      maxPerUpdate?: number;
+      /** Boxes a body's collider compound has at most before it is a hull
+       * (default 16, 1 to 64). */
+      maxBoxes?: number;
+      /** Smaller islands are dust, not bodies (default 4). */
+      minBodyVoxels?: number;
+    };
+    debris?: {
+      /** Default 32, at most 256 (0: islands are only dust). */
+      maxBodies?: number;
+      /** Seconds (default 10; 0 keeps them). */
+      lifetime?: number;
+      friction?: number;
+      restitution?: number;
+      /** m/s an explosion gives debris at its centre, falling to 0 at 3
+       * radii (default 6, at most 100). */
+      push?: number;
+    };
+    effects?: VoxelEffects | null;
+  }
+
+  export interface VoxelHit {
+    /** Metres along the ray (0 when it starts inside a voxel). */
+    distance: number;
+    point: { x: number; y: number; z: number };
+    voxel: [number, number, number];
+    /** The face entered, facing the ray (zero inside). */
+    normal: { x: number; y: number; z: number };
+    material: number;
+  }
+
+  export interface ExplodeOptions {
+    /** Damage at the centre (default 1, 0 to 1000): a voxel goes where
+     * power × (1 − d / radius)^falloff reaches its hardness. */
+    power?: number;
+    /** 0 to 8 (default 1, linear; 0 full power to the edge). */
+    falloff?: number;
+    /** Debris push (default `debris.push`). */
+    push?: number;
+    /** False fires no effects. */
+    effects?: boolean;
+  }
+
+  /** An island cut loose, as a body (removed when it expires). */
+  export class VoxelDebris {
+    private constructor();
+    readonly body: RigidBody;
+    readonly mesh: Mesh;
+    readonly voxels: number;
+    /** kg. */
+    readonly mass: number;
+    /** Seconds since it broke off. */
+    age: number;
+  }
+
+  export class VoxelWorld extends Group {
+    constructor(options: VoxelWorldOptions);
+    readonly isVoxelWorld: true;
+    readonly size: readonly [number, number, number];
+    readonly voxelSize: number;
+    readonly origin: readonly [number, number, number];
+    /** 16. */
+    readonly chunkSize: number;
+    readonly anchorFloor: boolean;
+    material: Material;
+    readonly physics: PhysicsWorld | null;
+    maxChunkMeshes: number;
+    maxEditsPerUpdate: number;
+    effects: VoxelEffects | null;
+    /** The debris bodies alive, oldest first. */
+    readonly debris: readonly VoxelDebris[];
+    readonly solidCount: number;
+    /** Chunks waiting to be meshed. */
+    readonly dirtyChunks: number;
+    /** Palette entry `index` (1 to 255); chunks using it mesh again. */
+    setMaterial(index: number, material: VoxelMaterial): void;
+    /** By voxel index; 0 outside. */
+    getVoxel(x: number, y: number, z: number): number;
+    /** Returns what was there. */
+    setVoxel(x: number, y: number, z: number, material: number): number;
+    /** Every voxel (x fastest, then y, then z): exactly size's product. */
+    load(voxels: Uint8Array): void;
+    /** Voxels whose centres are in the world box; returns how many
+     * changed. An edit may span at most 2,097,152 voxels of the grid: a
+     * RangeError before anything changes otherwise. */
+    fillBox(min: VectorLike, max: VectorLike, material: number, mode?: VoxelFill): number;
+    clearBox(min: VectorLike, max: VectorLike): number;
+    /** The same by voxel indices, inclusive. */
+    fillVoxels(from: VectorLike, to: VectorLike, material: number, mode?: VoxelFill): number;
+    fillSphere(center: VectorLike, radius: number, material: number, mode?: VoxelFill): number;
+    clearSphere(center: VectorLike, radius: number): number;
+    /** Takes out what the blast beats; pushes debris within 3 radii; fires
+     * `effects`. Returns how many voxels went. */
+    explode(center: VectorLike, radius: number, options?: ExplodeOptions): number;
+    /** Clears a slab `thickness` metres thick along the plane through
+     * `point` facing `normal`, within the box [min, max]. */
+    cut(point: VectorLike, normal: VectorLike, thickness: number, min: VectorLike, max: VectorLike): number;
+    /** The first solid voxel along a ray (default within 1,000,000 m). */
+    raycast(origin: VectorLike, direction: VectorLike, maxDistance?: number): VoxelHit | null;
+    /** The voxel a world point is in (perhaps outside the grid). */
+    voxelAt(point: VectorLike): [number, number, number];
+    centerOf(x: number, y: number, z: number): [number, number, number];
+    /** Once a fixed step, before the physics steps: islands out, debris
+     * aged and pushed, dirty chunks meshed (bounded). */
+    update(seconds?: number): void;
+    /** Meshes every dirty chunk now (a level's first build). */
+    rebuild(): void;
+    /** The voxels' FNV-1a (16 hex digits): equal worlds hash equal. */
+    hash(): string;
+    /** Releases the voxels, meshes, colliders and debris. */
+    dispose(): void;
+  }
+}
+
+// ===========================================================================
+declare module "starhermit:postprocessing" {
+  // three.js r185's examples/jsm/postprocessing (since API_MINOR 42,
+  // `POST_PASSES_MINOR`; for a game declaring an older `engine.minor` the
+  // import throws a TypeError as the module evaluates): `EffectComposer`,
+  // `RenderPass`, `ShaderPass` and `OutputPass`, with ready-made passes and
+  // shaders ported from three.js (MIT). The engine draws the scene itself
+  // every frame, so a composer describes the window frame's passes rather
+  // than drawing them: from when it is made (the latest made wins) until
+  // `dispose()`, each frame runs its enabled ShaderPasses in order, each
+  // over the image the one before gave (three.js's `tDiffuse`). Those
+  // before an enabled `OutputPass` run on the scene's linear light (after
+  // `renderer.post`, any temporal resolve and the screen-space lighting,
+  // at the drawing buffer's size, before `renderer.bloom`, the grade and
+  // the output's tone mapping); those after it on the output's display
+  // color (after FXAA or SMAA, before sharpening and grain). Without an
+  // OutputPass every pass is before the output (the engine always tone
+  // maps and encodes, unlike a three.js chain without one). Passes bring
+  // the post buffers along: where half floats do not render, those before
+  // the output are left out with a note in Options (those after it run);
+  // past the effect budget all passes go, last of all effects, with a
+  // note. Render-target passes (`renderer.render` into a target) never
+  // run them. A composer with any enabled pass (a RenderPass and an
+  // OutputPass alone included) draws the frame as three.js's chain does:
+  // in linear light (as an assigned `renderer.antialias`), its Color
+  // background cleared into it, fog and blending mixed there, all tone
+  // mapped and encoded by the output, where the canvas look leaves the
+  // background as given.
+  //
+  // A pass's `fragmentShader` is WGSL in the custom materials' sandbox
+  // (see `ShaderMaterial`) declaring `fn pixel(p: Pixel) -> vec4f`, as
+  // `renderer.post`'s program (see `PostShader`):
+  //   struct Pixel { uv: vec2f, coord: vec4f }  uv 0..1 from the TOP left
+  //                                             (three.js's vUv is
+  //                                             vec2f(uv.x, 1.0 - uv.y))
+  //   fn scene_color(uv: vec2f) -> vec4f   the pass before's image
+  //                                        (tDiffuse): linear light, or
+  //                                        display color after the output
+  //   fn scene_depth(uv), fn world_position(uv, depth), fn
+  //   camera_position(), fn scene_velocity(uv), fn srgb_to_linear and fn
+  //   linear_to_srgb as there; fn screen_size() -> vec2f the pass's
+  //   image's size in pixels.
+  // Uniforms: numbers and booleans (f32 0 or 1), Vector2, Vector3, Color,
+  // Vector4, Quaternion, Matrix4 and vec4/matrix arrays, each in whole
+  // vec4 slots, at most 48 floats a pass (a RangeError as the frame
+  // syncs); the `textureID` uniform (default "tDiffuse") is the input and
+  // other texture uniforms are a TypeError. At most 8 enabled
+  // ShaderPasses (RangeError). A program the engine refuses is logged once
+  // and its pass left out. three.js's other passes (UnrealBloomPass,
+  // SMAAPass, …) are `renderer`'s settings here (`bloom`, `antialias`, …).
+  import type { Camera, Object3D, Vector2 } from "starhermit:scene";
+
+  export interface PassUniform { value: unknown }
+  /** A shader as three.js's shader objects hold one, in WGSL. */
+  export interface PassShader {
+    name?: string;
+    uniforms?: Record<string, PassUniform>;
+    defines?: Record<string, number | boolean>;
+    /** WGSL declaring `fn pixel(p: Pixel) -> vec4f`. */
+    fragmentShader: string;
+    /** Accepted and unused (the engine's full-screen triangle). */
+    vertexShader?: string;
+  }
+  export class Pass {
+    readonly isPass: true;
+    /** Default true: the composer runs it. */
+    enabled: boolean;
+    needsSwap: boolean;
+    clear: boolean;
+    renderToScreen: boolean;
+    setSize(width: number, height: number): void;
+    render(...args: unknown[]): void;
+    dispose(): void;
+  }
+  /** Where the scene is drawn: the engine draws its scene graph each
+   * frame; a RenderPass's camera becomes `renderer.camera` when the
+   * composer's `render()` is called. */
+  export class RenderPass extends Pass {
+    readonly isRenderPass: true;
+    constructor(scene?: Object3D | null, camera?: Camera | null, overrideMaterial?: unknown, clearColor?: unknown, clearAlpha?: number | null);
+    scene: Object3D | null;
+    camera: Camera | null;
+    overrideMaterial: unknown;
+    clearColor: unknown;
+    clearAlpha: number | null;
+    clearDepth: boolean;
+  }
+  /** The output: `renderer.toneMapping`, `toneMappingExposure` and
+   * `outputColorSpace`. Passes after it see display color. */
+  export class OutputPass extends Pass {
+    readonly isOutputPass: true;
+    readonly uniforms: Record<string, PassUniform>;
+  }
+  /** three.js's `ShaderPass`: `shader`'s uniforms cloned (or a
+   * ShaderMaterial-like object's own), read every frame. */
+  export class ShaderPass extends Pass {
+    constructor(shader: PassShader, textureID?: string);
+    textureID: string;
+    uniforms: Record<string, PassUniform>;
+    material: { name: string; uniforms: Record<string, PassUniform>; defines: Record<string, number | boolean>; fragmentShader: string; vertexShader?: string };
+  }
+  export class EffectComposer {
+    /** `renderer` is starhermit:scene's; `renderTarget` is accepted and
+     * unused (the engine keeps the composer's images). */
+    constructor(renderer?: unknown, renderTarget?: unknown);
+    readonly renderer: unknown;
+    renderToScreen: boolean;
+    passes: Pass[];
+    addPass(pass: Pass): void;
+    insertPass(pass: Pass, index: number): void;
+    removePass(pass: Pass): void;
+    isLastEnabledPass(passIndex: number): boolean;
+    /** Makes it the frame's composer again and takes the first enabled
+     * RenderPass's camera; the passes run as the frame ends. */
+    render(deltaTime?: number): void;
+    reset(renderTarget?: unknown): void;
+    setSize(width: number, height: number): void;
+    setPixelRatio(pixelRatio: number): void;
+    /** No passes from the next frame on (until another composer is made
+     * or this one's `render()` is called). */
+    dispose(): void;
+  }
+  /** three.js's shaders, in WGSL, with its uniforms and defaults. */
+  export const CopyShader: PassShader;
+  export const DotScreenShader: PassShader;
+  export const RGBShiftShader: PassShader;
+  export const SepiaShader: PassShader;
+  export const VignetteShader: PassShader;
+  export const LuminosityShader: PassShader;
+  export const ColorifyShader: PassShader;
+  /** Its `width` and `height` are the pass's image's (`screen_size()`),
+   * whatever the uniforms say. */
+  export const HalftoneShader: PassShader;
+  /** three.js's `DotScreenPass` (`tSize` the pass's image's size). */
+  export class DotScreenPass extends ShaderPass {
+    constructor(center?: Vector2, angle?: number, scale?: number);
+  }
+  /** three.js's `HalftonePass`: `shape` (1 dot, 2 ellipse, 3 line, 4
+   * square, 5 diamond), `radius`, `rotateR`/`G`/`B`, `scatter`,
+   * `blending`, `blendingMode` (1 linear, 2 multiply, 3 add, 4 lighter,
+   * 5 darker), `greyscale`, `disable`. */
+  export class HalftonePass extends ShaderPass {
+    constructor(params?: Record<string, unknown>);
+  }
 }

@@ -33,7 +33,7 @@ File map (everything shipped or run from this repository):
 | `engine/src/match.ts` | Match controller: world build, walkout → coin flip → play → done, practice stepping, online prediction and interpolation, events → audio, HUD and crowd. |
 | `engine/src/menuScene.ts`, `replayView.ts` | The AI-vs-AI exhibition behind the menu; render-only 3D playback of an archived match. |
 | `engine/src/sim.ts` | Types `globalThis.FootballSim` after loading `server.js`. No logic. |
-| `engine/src/input.ts`, `logic/steering.ts` | The manifest's actions, tank steering, the contextual shoot control, pointer-lock mouse look, the touch layout and pad camera. |
+| `engine/src/input.ts`, `logic/steering.ts` | The manifest's actions, camera-relative movement, the contextual shoot control, pointer-lock mouse look, the touch layout and pad camera. |
 | `engine/src/hud.ts`, `chat.ts`, `voice.ts`, `audio.ts` | Score bar, clock, ball arrow, power bar, banners and buttons; in-match chat; positional voice; the synthesis graph and authored clips. |
 | `engine/src/net.ts`, `platform.ts` | The game and room sockets and the platform calls through `starhermit:platform`. |
 | `engine/src/screens/` | Lobby, Controls, Leaderboard, Replays, Achievements and SETTINGS screens. |
@@ -61,8 +61,8 @@ footballer, rules bugs fixed once. Rules out: client-submitted scores, host-migr
 any client-side authority.
 
 **Body before ball.** Shots follow your facing (90 % facing, 10 % goal assist), passes go to
-teammates in your facing cone, sprinting carriers get dispossessed more easily. Rules in: tank
-steering on desktop, hold-to-charge shots, a follow camera that swings behind your heading.
+teammates in your facing cone, sprinting carriers get dispossessed more easily. Rules in: camera-relative
+movement on desktop, hold-to-charge shots, a follow camera that swings behind your heading and toward the attacked goal.
 Rules out: auto-aim to goal, lock-on passing, a top-down tactical camera.
 
 **A night at the ground.** Floodlit stadium, two tiers of swaying crowd, LED boards, a walkout
@@ -85,12 +85,16 @@ First 60 seconds (offline or online): the menu opens over a live AI-vs-AI match 
 so the game explains its own look before a button is pressed. Team size defaults to 5 per side.
 PRACTICE vs AI starts a match immediately. The walkout (8 s) frames both teams leaving the
 tunnel; the coin flip (4.5 s) shows the kick-off decision and the banner "BLUE KICKS OFF" /
-"RED KICKS OFF". On desktop the bottom hint reads "CLICK THE PITCH FOR MOUSE CAMERA · LEFT
-SHOOT · RIGHT PASS · MIDDLE TACKLE" until the mouse is captured; the CONTROLS screen lists every
+"RED KICKS OFF". On desktop the bottom hint reads "WASD MOVE · SPACE SHOOT (TAP = PASS) · L PASS · K TACKLE ·
+CLICK THE PITCH FOR MOUSE CAMERA" until the mouse is captured; the CONTROLS screen lists every
 binding. On touch, the joystick and three labelled buttons (TACKLE, PASS, SHOOT) are
-on screen from the first frame of the match. The off-screen ball arrow with a metre readout
-appears the moment the ball leaves the view, and the shot power bar appears while SHOOT is held,
-so the two mechanics a newcomer most needs are taught by their own feedback.
+on screen from the first frame of the match. A ground ring and a short column mark the ball
+(gold when it is yours, blue for a teammate, red for an opponent, white when it is loose), a
+second ring sits at your feet while you have it, and the HUD reads YOU HAVE THE BALL. The
+off-screen ball arrow, drawn larger and in gold, appears with a metre readout the moment the
+ball leaves the view, and the shot power bar appears while SHOOT is held, so the two mechanics
+a newcomer most needs are taught by their own feedback. A scenario keeps its objective under
+the score bar ("Score to level" or "Protect the lead").
 
 Typical session: one 7-minute match, then the result card (VICTORY / DEFEAT / DRAW, score,
 possession, shots), back to the menu, another match or a look at the leaderboard. Online, the
@@ -107,7 +111,7 @@ All rules below are implemented in `server.js`; the client never re-derives an o
 **Pitch** (`pitchFor`): length `L = 40 + (teamSize − 1) × 7.2` m (40 m at 1v1, 112 m at
 11v11), width `W = 0.62 L`. Goals: `goalW = clamp(7.32 × W/68, 3.0, 7.32)`,
 `goalH = clamp(goalW/3, 2.0, 2.44)`. Team 0 (BLUE) attacks +x in the first half; sides swap
-at half time (`attackSign`). Players may step 1.5 m outside the lines (`clampToPitch`).
+at half time (`attackSign`). Players may step 0.4 m outside the lines (`clampToPitch`).
 
 **Seats and roles** (`roleForSlot`, `formationAnchor`): slot 0 is GK (except at 1v1, where the
 single player is FW), then DF (< 45 % of slots), MF (< 80 %), FW. Anchors sit at u = −0.47
@@ -116,15 +120,19 @@ Kick-off (`resetKickoff`): everyone at their anchor; the kicking team's forwards
 centre spot.
 
 **Movement** (`stepPlayer`): walk 2.1, run 5.4, sprint 7.4 m/s; acceleration 22 m/s²;
-carrying the ball multiplies speed by 0.88; backpedal is 0.9 × walk. Steering input
-(desktop) rotates at 3.2 rad/s and runs along the facing; direction input (touch, AI) faces
-the movement, or turns toward the ball at 6 rad/s when still.
+carrying the ball multiplies speed by 0.88; backpedal is 0.9 × walk. The keyboard, gamepad and touch send a camera-relative direction (as the AI does), which faces
+the movement; the older steering input
+(`turn`/`fwd`, 3.2 rad/s along the facing) stays in the sim, or turns toward the ball at 6 rad/s when still.
 
 **Possession** (`stepBall`): a loose ball is claimed within 0.95 m (GK inside 20 % of the
 length from its own goal line: 1.62 m) when it is below 1.25 m and slower than 9 m/s (GK:
 16 m/s), never while stunned or within 0.15 s of a kick. An owned ball rides
 `0.5 + 0.045 × speed` m ahead of the carrier. An opponent within 0.62 m pokes it loose
-with probability `dt × (1.2 × [1.8 if carrier > 6 m/s] + aggression)` per tick.
+with probability `dt × (1.2 × [1.8 if carrier > 6 m/s] + aggression) × (1 − 0.75 × shield)`
+per tick. **Shielding** (`shieldFactor`): `shield = clamp((−cos θ − 0.2) / 0.8, 0, 1)`, θ the
+angle between the carrier's facing and the challenger; 1 when the challenger is directly behind
+the carrier (body between ball and challenger), 0 when level or in front, and 0 for a carrier
+above 6 m/s. Slide tackles are not affected.
 
 **Actions** (owner only, none while `kickT > 0`):
 - Shoot (`doShoot`, power p ∈ (0, 1]): speed `15 + 11p`, direction 90 % facing + 10 %
@@ -197,7 +205,8 @@ the mirror `rejoin` ceremony. When every human seat is gone the match ends as
 
 | Mode (menu button) | Requires | What happens |
 |---|---|---|
-| PRACTICE vs AI | nothing | The shared sim stepped locally at a 60 Hz fixed step (`match.ts fixedStep`), you in seat 0 of BLUE, AI everywhere else. Unrated, no replay. Works signed out (offline mode). |
+| PRACTICE vs AI | nothing | The shared sim stepped locally at a 60 Hz fixed step (`match.ts fixedStep`), you as BLUE's forward (the last slot), AI everywhere else. Unrated, no replay. Works signed out (offline mode). |
+| SCENARIO CHALLENGES | nothing | Short, seeded second-half 3v3 matches as the blue forward. Finish level or ahead after starting 0–1 down with 24 seconds left, or defend a 1–0 lead for 12 seconds as Red attacks. Each starts in open play. The result reports whether the objective was met at the final whistle, and Restart Practice starts the same scenario. |
 | QUICK PLAY | signed in | Quick-joins any open room of the game; with none, creates and opens one. 30 s fill window, AI backfill, then the platform starts the scripted session. |
 | CREATE LOBBY | signed in | Creates a closed room; INVITE FRIENDS (friends list), COPY INVITE LINK (the platform's share link), host clicks empty seats to move themself, FIND MATCH opens the room and starts the 30 s countdown. |
 | RANKED vs AI | signed in | A room with `aiPlayers = 2 × teamSize − 1` started at once: server-authoritative, rated only if both teams have humans (so in practice unrated), archived as a replay. |
@@ -207,7 +216,9 @@ the mirror `rejoin` ceremony. When every human seat is gone the match ends as
 | ACHIEVEMENTS | signed in | The server-declared catalog with locked and unlocked rows. |
 | CONTROLS | a keyboard or pad (not touch) | Lists every binding of the seven actions; its keycaps open the runtime's rebinding (offline too). |
 
-Team size (1–11 per side, default 5) applies to every mode. Difficulty does not scale: AI
+Signed out, the menu leads with PRACTICE vs AI as its primary button, ends with the sign-in button and leaves out the online entries and the online-only options (small-sided queue, voice chat).
+
+Team size (1–11 per side, default 5) applies to the standard matches. Difficulty does not scale: AI
 plays at `difficulty = 1` everywhere (`computeAiInput`), and the real curve is team size
 (a 1v1 on a 40 m pitch is a duel; 11v11 on 112 m is positional). There are no unlocks; the
 long-term progression is Elo, W/L/D and the five achievements.
@@ -220,15 +231,15 @@ Keyboard defaults:
 
 | Action | Keys | Behaviour |
 |---|---|---|
-| Run forward / backpedal | W / S, ↑ / ↓ | Forward ramps to sprint automatically after 0.2 s held. |
-| Turn left / right | A / D, ← / → | Rotates the footballer (tank steering), 3.2 rad/s. |
+| Move up / down | W / S, ↑ / ↓ | Away from / toward the camera; the footballer faces where it moves. A held move ramps to a sprint automatically after 0.2 s. |
+| Move left / right | A / D, ← / → | Camera-relative, like the touch stick. The servers' `turn`/`fwd` tank inputs remain in the sim for older clients. |
 | Shoot / pass | Space, J | Tap (< 0.22 s) passes; hold charges the power bar at 1.4/s to full in ~0.7 s; release shoots (minimum power 0.15). |
 | Pass | L | Dedicated pass. |
 | Tackle / dive | K | Slide tackle; GK dive near own goal. |
 | Mouse camera | click the pitch | Pointer lock: mouse turns the camera (0.0025 rad/px, height offset −2.2..5.5 m); left button shoots (hold to charge), right passes, middle tackles. Esc releases; a second Esc opens the match menu. |
 | Chat / mic | T / M | T focuses the chat field (Enter sends, Esc closes); M toggles the mic (online, voice enabled). |
 
-Gamepads: left stick and D-pad steer (tank-style, analog), West or the right trigger shoots (tap
+Gamepads: left stick and D-pad move camera-relative (analog), West or the right trigger shoots (tap
 passes, hold charges), South passes, East tackles, the right stick turns the camera, Start opens
 the match menu. Touch (the player's primary pointer is coarse): the runtime's on-screen stick
 bottom-left (camera-relative, full tilt sprints) and SHOOT (hold to charge), PASS and TACKLE
@@ -242,7 +253,7 @@ the server's own `kick` event for that touch is suppressed for 1 s to avoid an e
 
 ## 7. Screens and UI flow
 
-`main.ts` shows exactly one of: the menu, the lobby, Controls, Leaderboard, Replays,
+`main.ts` shows exactly one of: the menu, Scenario Challenges, the lobby, Controls, Leaderboard, Replays,
 Achievements, the result card, or none (match / replay). Overlays: the loading screen (until the
 backdrop is built, and while a match loads), the in-match menu (Esc, ☰ or a pad's Start; it pauses
 practice), SETTINGS (from the main menu or the in-match menu; it stacks above both), and the
@@ -251,6 +262,7 @@ prompts).
 
 ```
 loading → menu ─┬─ practice ──────────────→ match ─→ result ─→ menu
+                ├─ scenario challenges ──→ match ─→ result ─→ restart or menu
                 ├─ quick / lobby / ranked → lobby ─→ match ─→ result ─→ menu
                 ├─ rejoin ────────────────→ lobby | match
                 ├─ controls / leaderboard / achievements → back → menu
@@ -260,7 +272,8 @@ loading → menu ─┬─ practice ──────────────�
 
 Layout: the screens are centred columns of the runtime's UI over a dimmed view of the live stadium,
 with 320-logical-pixel buttons, within the window's safe area, reachable with the keyboard, a pad or
-touch. The HUD is drawn in logical pixels (16 to the rem) times the runtime's UI scale: the score bar
+touch. Below 480 logical pixels of safe width, the action buttons stack at the right edge with the
+movement stick at the lower left. The HUD is drawn in logical pixels (16 to the rem) times the runtime's UI scale: the score bar
 is top-centre at the safe-area top (10 px at least); the power bar, mouse hint and chat sit above the
 safe-area bottom (and above the touch controls on touch); the ☰ and mic buttons sit at the top-right
 inset. Must never be cut off: the score bar and clock, the ball arrow (kept inside the window and
@@ -295,9 +308,13 @@ and a flat number plane, crisp canvas kits; a rectangular two-tier bowl; cylinde
 masts with additive light cones; rounded-rectangle name plates. Typography: the system's `system-ui` and `sans-serif` faces; the logo is 800 weight with 0.12 em tracking and a green glow; screen titles and
 buttons are uppercase with 0.08–0.15 em tracking; the clock uses tabular numerals.
 
-Motion: the follow camera is a critically damped lerp (`1 − e^(−6 dt)`), 13 m back and 7 m up
+Motion: the follow camera is a critically damped lerp (`1 − e^(−6 dt)`), 15 m back and 9 m up
 (when it backs up over the west tunnel the tunnel fades to 15 % opacity so its roof never hides
-the player), 15 m / 7.5 m and +4° FOV when sprinting; cinematic framing for walkout (crane from the
+the player), 17 m / 10 m and +4° FOV when sprinting. During play it sits closer, about 12.5 m
+back and 7.6 m up (8.5 m back and 11.5 m up when the window is narrower than 0.9), turns a little
+toward the ball and the attacked goal, and pulls that look point back so the controlled player
+stays on the view axis — a phone's narrow field was leaving them off the side. A camera that
+would cross a line is kept 1.6 m inside and raised by the distance it was pushed in. Cinematic framing for walkout (crane from the
 tunnel), coin flip (centre-circle close-up), ceremonies (touchline view) and full time
 (slow orbit). Banners pop in with a 0.35 s scale-up. The crowd sways continuously and
 pulses on goals, boos in place after a leaver. Floodlights flicker ±3 %. With the player's
@@ -373,8 +390,8 @@ dry: ball, body, whistle) and `crowdBus` (0.8, also feeding a two-tap feedback-d
 at 0.35 wet); UI clicks play on the player's interface volume. The crowd bed is six looped
 band-passed noise voices with slow LFOs whose level follows `excitement^1.4 × 0.5`; excitement
 eases toward `0.3 + 0.55 × danger`, where danger is how deep the ball is in either final 30 % of
-the pitch (`match.ts updateAudio`), and the bed's level curve is scheduled again when it moves by
-0.002. There is no music: the crowd is the score. The game's mute (the in-match menu's SOUND,
+the pitch (`match.ts updateAudio`). The bed eases that gain in script and writes it directly, so a
+match does not fill the host's automation-event cap. There is no music: the crowd is the score. The game's mute (the in-match menu's SOUND,
 SETTINGS) is its `muted` game setting, applied with the engine's game mute (voice chat has its own); the volumes and the concurrent-sound limit are the
 runtime's Options. The runtime's mixer needs no gesture to start.
 
@@ -626,9 +643,51 @@ The string tables include complete regional variants for `fr-BE`, `de-BE`, `en-S
 
 <!-- regional-localization:end -->
 
-## Engine 1.55.0
+## Match options, playstyles and keeper handling
 
-Browser play uses the WebGPU-only StarHermit 1.55.0 web runtime. Automatic ray-traced shadows are enabled on supported Vulkan devices, with mapped-shadow fallbacks elsewhere. Packaging creates block-compressed runtime textures and compressed glTF copies, retaining original image fallbacks.
+Practice matches take two options from the menu: **Match style** (Arcade, Quick, Heavy: acceleration
+22, 32 or 15 m/s² and turn rate ×1, ×1.25 or ×0.8) and **Smart assist** (on by default; the human's shot aims 40% toward
+the goal instead of 10%, the pass cone widens from 1.25 to 1.7 rad, and pokes land 15% less often).
+`createMatch` takes `preset` and `assist`; rooms pass them as `room.metadata.preset` and
+`room.metadata.assist`. Missing values mean Arcade and no assist, so older sessions replay unchanged.
+
+Every footballer has a **playstyle** drawn deterministically from the match seed and seat: Balanced,
+Sprinter (+6% sprint speed), Dribbler (smaller dribbling slowdown, 20% fewer pokes against), Finisher
+(20% shot aim, +5% shot speed), Tackler (+0.3 poke aggression) or Playmaker (+10% pass speed).
+
+**Shot feedback**: `parry`, `spill` and `woodwork` events show SAVED!, SPILLED! and OFF THE WOODWORK! banners. Practice kicks off with BLUE, you. The follow camera turns toward the ball once it is more than 3 m away (fully by 9 m), else toward the footballer's facing, and during play also a little toward the attacked goal, so it does not circle with strafing or stare down the touchline. In play it sits about 12.5 m behind and 7.6 m above its target (13.6 m and 8.2 m sprinting); a window narrower than 0.9 (a phone) uses about 8.5 m and 11.5 m so the player stays in the short horizontal field. The look point leads toward the ball and the goal only as far as the player remains near the view axis, and the camera never sits outside the pitch. During play only three name plates show: yours, the ball carrier's, and the nearest other footballer's.
+
+**Ball marker**: a ring (inner radius 0.48 m, outer 1.32 m) and a 2.5 m column follow the ball. They are gold when the local player has it, blue for a teammate, red for an opponent and white when the ball is loose. A second ring marks the local player's feet while they have the ball, and the HUD shows YOU HAVE THE BALL. The off-screen arrow is the larger gold glyph.
+
+**Lone human (practice, not shared screen)**: when you are more than 9 m from the ball and an outfield teammate is more than 6 m closer, control switches to that teammate (not the goalkeeper), at most once every 2.5 s, and not on a frame where you pass, shoot or tackle. Otherwise, once the ball is more than 6 m away, movement blends toward it; with no direction held, you sprint onto it. Online seats are not switched or pulled.
+
+**Scenario objective**: while a scenario is in play the HUD shows "Score to level" (equalizer) or "Protect the lead" (hold the lead) under the score bar.
+
+**Goalkeeper handling**: a shot faster than 12 m/s reaching a keeper near the own goal is parried away
+(`parry` event) with probability about 30%, spilled in front (`spill`) about 25%, else held (`control`);
+the keeper's positioning personality shifts these odds.
+
+**Division ladder**: rating maps to ten divisions, Division 10 below 1100 and one division up per
+100 points to Division 1 from 1900 (`divisionFor`); a finished ranked match stores `division` and
+`matches` in the player's state, and the Leaderboard screen shows the division.
+
+**Match development**: each finished match adds one development point, cycling pace (+1% sprint speed),
+passing (+2% pass speed) and finishing (+2% shot aim), 5 points per skill at most (`developmentFor`).
+
+**Weekly form**: from the calendar week and the player id one in three humans is sharp (+3% sprint
+speed, +2% shot aim) and one in three flat (the reverse); the Leaderboard screen shows it.
+
+**Small-sided queue**: the menu's "Small-sided queue" option makes Quick Play request a room of 3, 4 or 5 a side (the chosen team size clamped to that range) instead of any size up to 11.
+
+**Shared screen**: on a wide window with a fine pointer, the menu's "Shared screen" option makes practice a two-human match on one device: the second player controls the forward of the other team from the gamepad on slot 1 (left stick moves, A shoots and charges while held, B passes, X tackles, a bumper or trigger sprints), the first player uses the usual controls, and both share the one camera. Without a second pad the seat stays AI. The option, and the CONTROLS button, are hidden when the primary pointer is coarse or the window is narrower than 520 logical pixels, so a phone never starts a shared-screen match and the menu does not reflow under the first tap.
+
+**Cup of sides**: the menu's Cup of Sides is an offline four-side bracket played as two matches: a semi-final against Harbour United (hard-pressing: high aggression and work rate), then, on a win, the final against Solar Athletic (skilful: high dribbling and passing). Each side's AI seats share that side's personality. A win advances, a loss ends the cup, a draw is replayed; the result screen returns to the cup, which can be restarted with New Cup. The bracket's other semi-final is not played.
+
+## Engine 1.62.0
+
+Browser play uses the StarHermit 1.62.0 web runtime with WebGPU and a WebGL 2 fallback. Automatic ray-traced shadows are enabled on supported Vulkan devices, with mapped-shadow fallbacks elsewhere. Packaging creates block-compressed runtime textures and compressed glTF copies, retaining original image fallbacks.
+
+The manifest sets no `engine.limits.*` lines, so memory budgets follow the device (host API 1.62): video or unified memory, the graphics level, and the native or browser ceilings. Choosing a graphics level above the device in Options does not raise those budgets. Texture fitting stays on (the default). File textures, including the crests and the loading key art, upload at the level's cap; the grass normal and the environment map are data textures and are never fitted. The crowd is a few thousand instances, under the standing 262,144 cap, so the manifest does not raise `engine.limits.instances`. Run meshes, rooms, search lists and model thumbnails are not used: the stadium, players and ball are generated in code and the menus are short lists.
 
 Browser rendering uses the engine's asynchronous pipeline creation so newly encountered materials do not stall the page. Native play retains the engine's synchronous pipeline behavior.
 
@@ -636,4 +695,4 @@ Higher graphics tiers use native per-object motion blur for moving pieces and ef
 
 On engine 1.53.0 and later, browser play through WebGL 2 compiles a frame's shader programs together and holds that frame until they are linked, blends skinned meshes in one pass, reuses the window pass's depth, and uses a hardware WebGL 2 context when WebGPU's adapter is software.
 
-On engine 1.55.0 (host API minor 55), slow devices get the engine's resolution and quality budget at the lowest graphics levels.
+The runtime's Graphics Options provide Auto and Custom, including device-budgeted shadows, anti-aliasing, ambient occlusion, bloom and color grading. Football uses each frame's base level for its stadium detail and retains its own Pitch & stand detail, Crowd, and Camera flashes & haze overrides.

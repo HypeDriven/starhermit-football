@@ -36,7 +36,7 @@ import { resultTitle, statsLines } from "./logic/format.ts";
 import type { MatchStats } from "./logic/format.ts";
 import { isPlaying, seatsPerTeam } from "./logic/lobby.ts";
 import { MatchController } from "./match.ts";
-import type { MatchResult } from "./match.ts";
+import type { CupSide, MatchResult } from "./match.ts";
 import { MenuScene } from "./menuScene.ts";
 import { GameClient, RosterClient } from "./net.ts";
 import { P, copyText, displayNameNow, errorMessage, inviteLinkNow, me } from "./platform.ts";
@@ -50,6 +50,7 @@ import { Lobby } from "./screens/lobby.ts";
 import { ReplaysScreen } from "./screens/replays.ts";
 import { SettingsPanel } from "./screens/settings.ts";
 import { sim } from "./sim.ts";
+import type { PracticeScenario } from "./sim.ts";
 import { createVoice } from "./voice.ts";
 
 // ── renderer ──
@@ -73,19 +74,44 @@ const hud = createHud();
 const voice = createVoice();
 const menuScene = new MenuScene(scene, camera);
 
-type Screen = "menu" | "lobby" | "controls" | "leaderboard" | "replays" | "achievements" | "result" | "none";
+type Screen = "menu" | "cup" | "challenges" | "lobby" | "controls" | "leaderboard" | "replays" | "achievements" | "result" | "none";
 
 let match: MatchController | null = null;
 let replay: ReplayViewer | null = null;
 let teamSize = 5;
+const PRESET_IDS = ["arcade", "quick", "heavy"];
+let presetIdx = 0;
+let smartAssist = true; // on by default: aim help makes the first shots land
+let sharedScreen = false; // local shared screen: a second player on gamepad slot 1
+let smallSided = false; // ranked small-sided queue: Quick Play locks the match at 3, 4 or 5 a side
+const quickSize = (): number => (smallSided ? Math.min(5, Math.max(3, teamSize)) : teamSize);
 let screen: Screen = "menu";
 let status = "";
 let booted = false;
 let activeRoom: Room | null = null; // the room the server says we are still in
 let matchRoom: Room | null = null; // the room the current match is played in (Esc-leave)
 let matchMenu = false;
+let practiceScenario: PracticeScenario | null = null;
+
+// Cup of sides: four distinct sides in a bracket (two semi-finals, a final) played as matches.
+const CUP_SIDES: CupSide[] = [
+  { name: "Harbour United", personality: { aggression: 0.95, positioning: 0.5, dribbling: 0.5, passing: 0.45, workRate: 0.95 } },
+  { name: "Solar Athletic", personality: { aggression: 0.4, positioning: 0.6, dribbling: 0.95, passing: 0.9, workRate: 0.6 } },
+];
+interface CupRun { round: 0 | 1; won: boolean; out: boolean; }
+let cup: CupRun | null = null;
+let cupActive = false; // the running practice match is a cup tie
+const cupSide = (c: CupRun): CupSide => CUP_SIDES[c.round];
+function startCupTie(): void {
+  if (!cup) return;
+  cupActive = true;
+  practiceScenario = null;
+  showScreen("none");
+  const mine = me();
+  ensureMatch().startPractice(teamSize, mine ? displayNameNow(mine.userId) ?? mine.displayName : "You", null, { preset: PRESET_IDS[presetIdx], assist: smartAssist, side: cupSide(cup) });
+}
 let invites: RoomInvite[] = [];
-let result: { title: string; score: string; stats: MatchStats | null; rank: string } | null = null;
+let result: { title: string; score: string; stats: MatchStats | null; rank: string; challengePassed: boolean | null } | null = null;
 let rankSeq = 0;
 
 interface Confirm {
@@ -233,10 +259,12 @@ function ensureMatch(): MatchController {
   return m;
 }
 
-function startPractice(): void {
+function startPractice(scenario: PracticeScenario | null = null): void {
+  cupActive = false;
+  practiceScenario = scenario;
   showScreen("none");
   const mine = me();
-  ensureMatch().startPractice(teamSize, mine ? displayNameNow(mine.userId) ?? mine.displayName : "You");
+  ensureMatch().startPractice(teamSize, mine ? displayNameNow(mine.userId) ?? mine.displayName : "You", scenario, { preset: PRESET_IDS[presetIdx], assist: smartAssist, versus: sharedScreen });
 }
 
 async function onMatchReady(room: Room, isRejoin = false): Promise<void> {
@@ -304,7 +332,14 @@ async function onMatchReady(room: Room, isRejoin = false): Promise<void> {
 function showResult(r: MatchResult): void {
   disposeMatch();
   menuScene.start();
-  result = { title: resultTitle(r.winner, r.myTeam), score: `${r.score[0]} – ${r.score[1]}`, stats: r.stats, rank: "" };
+  const scenario = r.online ? null : practiceScenario;
+  const challengePassed = scenario === null ? null : scenario === "equalizer" ? r.score[0] >= r.score[1] : r.score[0] > r.score[1];
+  if (cupActive && !r.online && cup) {
+    if (r.winner === r.myTeam) {
+      if (cup.round === 1) { cup.won = true; cup.out = true; } else cup.round = 1;
+    } else if (r.winner !== -1) cup.out = true;
+  }
+  result = { title: resultTitle(r.winner, r.myTeam), score: `${r.score[0]} – ${r.score[1]}`, stats: r.stats, rank: "", challengePassed };
   void showMatchRank(r);
   showScreen("result");
 }
@@ -517,32 +552,34 @@ function menuUi(): void {
     ? T("Signed in as {name}", { name: displayNameNow(mine.userId) ?? mine.displayName })
     : T("Offline mode — practice only (launch via StarHermit for multiplayer)"));
   ui.column("menu-buttons", () => {
-    // signing in is the runtime's (its Options menu)
-    if (!online && ui.button(upper(t["signIn"]!), { tone: "accent" })) {
-      audio.ui();
-      signIn();
-    }
     if (activeRoom) {
       if (ui.id("rejoin").button(isPlaying(activeRoom) ? T("REJOIN MATCH") : T("RETURN TO LOBBY"), { tone: "accent" })) {
         audio.ui();
         rejoinActiveRoom();
       }
     }
-    if (ui.button(T("QUICK PLAY"), { disabled: !online, tone: "accent" })) {
+    if (ui.button(T("PRACTICE vs AI"), online ? {} : { tone: "accent" })) {
+      audio.ui();
+      audio.resume();
+      void confirmLeaveActiveRoom().then((ok) => {
+        if (ok) startPractice();
+      });
+    }
+    if (online && ui.button(T("QUICK PLAY"), { tone: "accent" })) {
       audio.ui();
       audio.resume();
       void confirmLeaveActiveRoom().then(async (ok) => {
         if (!ok) return;
         try {
           showScreen("lobby");
-          await lobby.quickPlay(teamSize);
+          await lobby.quickPlay(quickSize());
         } catch (e) {
           showScreen("menu");
           setStatus(T("Quick play failed: {error}", { error: errorMessage(e) }));
         }
       });
     }
-    if (ui.button(T("CREATE LOBBY"), { disabled: !online })) {
+    if (online && ui.button(T("CREATE LOBBY"))) {
       audio.ui();
       audio.resume();
       void confirmLeaveActiveRoom().then(async (ok) => {
@@ -556,11 +593,19 @@ function menuUi(): void {
         }
       });
     }
-    if (ui.button(T("PRACTICE vs AI"))) {
+    if (ui.button(T("CUP OF SIDES"))) {
       audio.ui();
-      audio.resume();
       void confirmLeaveActiveRoom().then((ok) => {
-        if (ok) startPractice();
+        if (ok) {
+          if (!cup) cup = { round: 0, won: false, out: false };
+          showScreen("cup");
+        }
+      });
+    }
+    if (ui.button(T("SCENARIO CHALLENGES"))) {
+      audio.ui();
+      void confirmLeaveActiveRoom().then((ok) => {
+        if (ok) showScreen("challenges");
       });
     }
     if (online && ui.button(T("RANKED vs AI"))) {
@@ -578,8 +623,9 @@ function menuUi(): void {
       });
     }
     // the runtime's bindings exist offline too; touch layouts have nothing
-    // to rebind
-    if (primaryPointerOf() !== "coarse" && ui.button(T("CONTROLS"))) {
+    // to rebind. A narrow window is treated as a phone from the first
+    // frame, so the first finger does not reflow the menu under itself.
+    if (!phoneLayout() && ui.button(T("CONTROLS"))) {
       audio.ui();
       showScreen("controls");
     }
@@ -608,14 +654,29 @@ function menuUi(): void {
       audio.ui();
       settingsPanel.show();
     }
+    // signing in is the runtime's (its Options menu)
+    if (!online && ui.button(upper(t["signIn"]!))) {
+      audio.ui();
+      signIn();
+    }
   }, { spacing: 10, width: 320 });
   ui.row("team-size", () => {
     const size = ui.cycle(T("Team size"), teamSize - 1, TEAM_SIZES);
     if (size !== teamSize - 1) teamSize = size + 1;
     ui.label(T("per side"));
   }, { spacing: 8, align: "center" });
-  const voiceOn = ui.checkbox(T("Voice chat"), voice.isEnabled());
-  if (voiceOn !== voice.isEnabled()) voice.setEnabled(voiceOn);
+  ui.row("match-style", () => {
+    presetIdx = ui.cycle(T("Match style"), presetIdx, [T("Arcade"), T("Quick"), T("Heavy")]);
+  }, { spacing: 8, align: "center" });
+  smartAssist = ui.checkbox(T("Smart assist"), smartAssist);
+  // A phone has no second gamepad; the row only crowds a narrow menu.
+  if (phoneLayout()) sharedScreen = false;
+  else sharedScreen = ui.checkbox(T("Shared screen (2nd gamepad)"), sharedScreen);
+  if (online) {
+    smallSided = ui.checkbox(T("Small-sided queue (3–5 a side)"), smallSided);
+    const voiceOn = ui.checkbox(T("Voice chat"), voice.isEnabled());
+    if (voiceOn !== voice.isEnabled()) voice.setEnabled(voiceOn);
+  }
   for (const inv of invites) {
     ui.row(`invite-${inv.id}`, () => {
       ui.label(T("{name} invited you to a match", { name: inv.fromUsername || T("A friend") }));
@@ -636,12 +697,81 @@ function primaryPointerOf(): string {
   }
 }
 
+/** A phone, or a window too narrow for the desktop menu (logical px). */
+function phoneLayout(): boolean {
+  if (primaryPointerOf() === "coarse") return true;
+  const f = frame();
+  const w = (f.width - f.safeArea.left - f.safeArea.right) / (f.scale || 1);
+  return w < 520;
+}
+
+function scenarioLabel(scenario: PracticeScenario): string {
+  return T(scenario === "equalizer" ? "Finish level or ahead" : "Keep the lead until full time");
+}
+
+function challengesUi(): void {
+  ui.heading(T("SCENARIO CHALLENGES"));
+  ui.column("scenario-buttons", () => {
+    for (const scenario of ["equalizer", "hold-lead"] as const) {
+      if (ui.id(scenario).button(scenarioLabel(scenario))) {
+        audio.ui();
+        audio.resume();
+        startPractice(scenario);
+      }
+    }
+    if (ui.button(T("BACK"))) {
+      audio.ui();
+      showScreen("menu");
+    }
+  }, { spacing: 10, width: 320 });
+}
+
+function cupUi(): void {
+  ui.heading(T("CUP OF SIDES"));
+  ui.column("cup-body", () => {
+    if (!cup || cup.out) {
+      if (cup?.won) ui.heading(T("CUP WON"));
+      else if (cup) ui.label(T("KNOCKED OUT"), { tone: "muted" });
+      if (ui.button(T("NEW CUP"), { tone: "accent" })) {
+        audio.ui();
+        cup = { round: 0, won: false, out: false };
+      }
+    } else {
+      ui.label(T(cup.round === 1 ? "FINAL vs {name}" : "SEMI-FINAL vs {name}", { name: cupSide(cup).name }), { tone: "accent" });
+      ui.label(T("A draw means a rematch."), { tone: "muted" });
+      if (ui.button(T("PLAY MATCH"), { tone: "accent" })) {
+        audio.ui();
+        audio.resume();
+        startCupTie();
+      }
+    }
+    if (ui.button(T("BACK"))) {
+      audio.ui();
+      showScreen("menu");
+    }
+  }, { spacing: 10, width: 320 });
+}
+
 function resultUi(): void {
   const r = result;
-  ui.heading(r ? T(r.title) : T("FULL TIME"));
+  if (r?.challengePassed == null) {
+    ui.heading(r ? T(r.title) : T("FULL TIME"));
+  } else {
+    ui.heading(T(r.challengePassed ? "CHALLENGE COMPLETE" : "CHALLENGE FAILED"));
+    if (practiceScenario !== null) mutedLines(scenarioLabel(practiceScenario));
+  }
   ui.heading(r?.score ?? "");
   for (const line of statsLines(r?.stats ?? null, T)) ui.label(line, { color: "#b9c6d2" });
   if (r?.rank) ui.label(r.rank, { color: "#ffd76a" });
+  if (r?.challengePassed != null && ui.button(T("RESTART PRACTICE"))) {
+    audio.ui();
+    startPractice(practiceScenario);
+  }
+  if (cupActive && ui.button(T("BACK TO THE CUP"), { tone: "accent" })) {
+    audio.ui();
+    backToMenu();
+    showScreen("cup");
+  }
   if (ui.button(T("MAIN MENU"), { tone: "accent" })) {
     audio.ui();
     backToMenu();
@@ -656,8 +786,9 @@ function matchMenuUi(): void {
   let leave = false;
   let restart = false;
   const open = ui.dialog("match-menu", practice ? T("PRACTICE PAUSED") : T("MATCH MENU"), true, () => {
+    if (practice && practiceScenario !== null) ui.label(scenarioLabel(practiceScenario));
     ui.label(practice ? T("The practice match waits while this menu is open.") : T("Online play continues; an AI player takes over if you leave."), { tone: "muted" });
-    ui.paragraph(T("Move: WASD / arrows or the joystick · Shoot: left mouse or SHOOT · Pass: right mouse or PASS · Tackle: middle mouse or TACKLE · Click the pitch for mouse camera."), 420);
+    ui.paragraph(T("Move: WASD / arrows or the joystick · Shoot: Space (hold) or SHOOT · Pass: L, tap Space or PASS · Tackle: K or TACKLE · Mouse: left shoots, right passes, middle tackles."), 420);
     if (ui.button(T("KEEP PLAYING"), { tone: "accent" })) keep = true;
     if (practice && ui.button(T("RESTART PRACTICE"))) restart = true;
     if (ui.button(audio.isMuted() ? T("SOUND: OFF") : T("SOUND: ON"))) audio.setMuted(!audio.isMuted());
@@ -674,7 +805,7 @@ function matchMenuUi(): void {
     audio.ui();
     setMatchMenu(false);
     disposeMatch();
-    startPractice();
+    startPractice(practiceScenario);
   } else if (leave) {
     audio.ui();
     const room = matchRoom;
@@ -737,6 +868,12 @@ function screensUi(): void {
     switch (screen) {
       case "menu":
         menuUi();
+        break;
+      case "cup":
+        cupUi();
+        break;
+      case "challenges":
+        challengesUi();
         break;
       case "lobby":
         lobby.drawUi();

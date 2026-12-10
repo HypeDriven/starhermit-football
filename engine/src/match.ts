@@ -18,8 +18,9 @@ import type { Participant } from "starhermit:platform";
 import type { Audio } from "./audio.ts";
 import type { Hud } from "./hud.ts";
 import type { GameInput } from "./input.ts";
+import { controlSeat, pullTowardBall } from "./logic/assist.ts";
 import { FollowRig, ballArrow } from "./logic/camera.ts";
-import type { Arrow, ArrowBox } from "./logic/camera.ts";
+import type { Arrow, ArrowBox, CameraFrame } from "./logic/camera.ts";
 import {
   blankCeremony, ceremonyAt, createJitterState, interpBall, interpPlayer, noteArrival, parseSnap, pickPair, renderTime, snapTime,
   trimSnaps,
@@ -35,9 +36,9 @@ import { createMatchChat } from "./chat.ts";
 import type { GameClient, RosterClient } from "./net.ts";
 import { displayNameNow } from "./platform.ts";
 import { sim as footballSim } from "./sim.ts";
-import type { FootballSimApi, RosterSeat, SimEvent, SimInput, SimPlayer, SimState } from "./sim.ts";
-import { makeBall, makeCoin, rollBall } from "./world/ball.ts";
-import type { Prop } from "./world/ball.ts";
+import type { FootballSimApi, PracticeScenario, RosterSeat, SimEvent, SimInput, SimPlayer, SimState } from "./sim.ts";
+import { makeBall, makeBallMarkers, makeCoin, rollBall } from "./world/ball.ts";
+import type { BallMarkers, MarkerMode, Prop } from "./world/ball.ts";
 import { HAIRS, TEAM_KITS, kitFor } from "./world/kits.ts";
 import { createCeremonyViews } from "./world/officials.ts";
 import type { CeremonyViews } from "./world/officials.ts";
@@ -52,6 +53,12 @@ import type { Stadium } from "./world/stadium.ts";
 const INPUT_HZ = 30;
 
 export type MatchPhase = "loading" | "walkout" | "coinflip" | "play" | "done" | "idle";
+
+/** A cup side: its own name and playing character (every AI seat of the side). */
+export interface CupSide {
+  name: string;
+  personality: { aggression: number; positioning: number; dribbling: number; passing: number; workRate: number };
+}
 
 export interface MatchResult {
   score: [number, number];
@@ -90,12 +97,19 @@ export class MatchController {
   private readonly S: FootballSimApi = footballSim();
   private stadium: Stadium | null = null;
   private ball: Prop | null = null;
+  private markers: BallMarkers | null = null;
   private coin: Prop | null = null;
   private readonly ballSpin = { x: 0, z: 0 };
   private mode: "practice" | "online" = "practice";
   private state: SimState | null = null;
   private views: (PlayerView | undefined)[] = [];
   private myId = 0;
+  /** Local shared screen: a second human (team 1, first seat) on gamepad slot 1. */
+  private localVersus = false;
+  /** Practice scenario, if this match is one. Drives the HUD objective. */
+  private scenario: PracticeScenario | null = null;
+  /** Seconds before another practice control switch. */
+  private switchCool = 0;
   private stage: MatchPhase = "idle";
   private phaseT = 0;
   private net: GameClient | null = null;
@@ -127,6 +141,7 @@ export class MatchController {
   private readonly pair: InterpPair<ParsedSnap> = { a: null as unknown as ParsedSnap, b: null as unknown as ParsedSnap, k: 1, extrap: 0 };
   private readonly ballPoint = new Vector3();
   private readonly arrowBox: ArrowBox = { halfWidth: 0, halfHeight: 0, bottomReserve: 0, scale: 1 };
+  private readonly cameraFrame: CameraFrame = { halfL: 1, halfW: 1, goalX: 1 };
   /** Practice only: the local sim stops advancing while the match menu is
    * open. */
   private pausedFlag = false;
@@ -187,6 +202,8 @@ export class MatchController {
     this.stadium = stadium;
     this.ball = makeBall(this.S.BALL_R);
     this.d.scene.add(this.ball.mesh);
+    this.markers = makeBallMarkers();
+    this.d.scene.add(this.markers.object);
     this.coin = makeCoin();
     this.d.scene.add(this.coin.mesh);
     return true;
@@ -234,14 +251,28 @@ export class MatchController {
 
   // ── public: start modes ───────────────────────────────────────────────────
 
-  startPractice(teamSize: number, myName: string): void {
+  startPractice(teamSize: number, myName: string, scenario: PracticeScenario | null, opts: { preset?: string; assist?: boolean; versus?: boolean; side?: CupSide } = {}): void {
     this.cleanup();
+    this.localVersus = !!opts.versus && !scenario;
+    this.scenario = scenario;
     this.mode = "practice";
-    this.myId = 0;
-    const roster: RosterSeat[] = [{ userId: null, name: myName, isAi: false }];
-    for (let i = 1; i < teamSize * 2; i++) roster.push({ userId: null, name: this.S.takeAiName(), isAi: true });
-    this.state = this.S.createMatch({ teamSize, roster, seed: (Math.random() * 1e9) | 0 });
-    this.kickoffTeam = Math.random() < 0.5 ? 0 : 1;
+    if (scenario) {
+      const { state, playerId } = this.S.createScenario(scenario, myName);
+      this.state = state;
+      this.myId = playerId;
+      this.kickoffTeam = state.kickoffTeam;
+      void this.beginMatch(true);
+      return;
+    }
+    // you play up front (the last slot is a forward), never in goal
+    this.myId = teamSize - 1;
+    const roster: RosterSeat[] = [];
+    for (let i = 0; i < teamSize * 2; i++) {
+      if (i === this.myId) roster.push({ userId: null, name: myName, isAi: false });
+      else roster.push({ userId: null, name: this.S.takeAiName(), isAi: !(this.localVersus && i === teamSize + this.myId), ...(opts.side && i >= teamSize ? { personality: opts.side.personality } : {}) });
+    }
+    this.state = this.S.createMatch({ teamSize, roster, seed: (Math.random() * 1e9) | 0, preset: opts.preset, assist: opts.assist });
+    this.kickoffTeam = 0; // you kick off: the first touch is yours
     void this.beginMatch(false);
   }
 
@@ -275,7 +306,9 @@ export class MatchController {
     }
     const { audio, hud, input } = this.d;
     if (skipIntro) {
-      this.stage = "play"; // online rejoin: snapshots restore everything
+      this.stage = "play"; // rejoin or a challenge already in open play
+      this.coin!.mesh.visible = false;
+      if (this.mode === "practice") this.updateHud();
     } else {
       if (this.mode === "practice") {
         st.kickoffTeam = this.kickoffTeam;
@@ -330,8 +363,34 @@ export class MatchController {
     const inputs = this.inputs;
     inputs.clear();
     const raw = this.d.input.getState(this.rig.yaw, dt);
-    inputs.set(this.myId, toSimInput(raw));
+    if (this.switchCool > 0) this.switchCool -= dt;
+    if (this.mode === "practice" && !this.localVersus && st.phase === "play" && this.switchCool <= 0 && !raw.shootHeld && raw.shoot <= 0 && !raw.pass && !raw.tackle) {
+      const next = controlSeat(st.players, st.ball, this.myId);
+      if (next !== this.myId) {
+        this.adoptSeat(st, next);
+        this.switchCool = 2.5;
+      }
+    }
+    const cmd = toSimInput(raw);
+    const me = st.players[this.myId];
+    if (me && this.mode === "practice" && !this.localVersus && st.phase === "play" && st.ball.owner !== this.myId) {
+      const pulled = pullTowardBall(cmd.mx, cmd.mz, me, st.ball, Math.hypot(raw.mx, raw.mz) > 0.08);
+      if (pulled) {
+        cmd.mx = pulled.mx;
+        cmd.mz = pulled.mz;
+        if (pulled.sprint) {
+          delete cmd.turn;
+          delete cmd.fwd;
+          cmd.sprint = true;
+        }
+      }
+    }
+    inputs.set(this.myId, cmd);
     this.d.hud.setPower(raw.shootHeld ? raw.shootCharge : 0);
+    if (this.localVersus) {
+      const pad = this.d.input.getSecondPad(dt);
+      if (pad) inputs.set(st.teamSize + this.myId, { ...pad });
+    }
     for (const p of st.players) {
       if (inputs.has(p.id)) continue;
       inputs.set(p.id, this.S.computeAiInput(st, p, dt));
@@ -616,7 +675,16 @@ export class MatchController {
         audio.dive();
         audio.crowd.anticipation();
         break;
+      case "parry":
+        audio.crowd.gasp();
+        hud.banner(T("SAVED!"), 1400);
+        break;
+      case "spill":
+        audio.crowd.ooh();
+        hud.banner(T("SPILLED!"), 1400);
+        break;
       case "woodwork":
+        hud.banner(T("OFF THE WOODWORK!"), 1400);
         audio.crowd.gasp();
         audio.crowd.ooh();
         stadium.crowd.pulse(0.5);
@@ -744,13 +812,73 @@ export class MatchController {
       } else {
         const me = st.players[this.myId];
         if (me) {
-          this.rig.update(dt, me, st.ball, lookDelta.x, lookDelta.y);
+          const sign = (me.team === 0 ? 1 : -1) * (st.half === 1 ? 1 : -1);
+          const cam = this.cameraFrame;
+          cam.halfL = st.pitch.L / 2;
+          cam.halfW = st.pitch.W / 2;
+          cam.goalX = sign * st.pitch.L / 2;
+          const view = frame();
+          const logicalW = (view.width - view.safeArea.left - view.safeArea.right) / (view.scale || 1);
+          const logicalH = (view.height - view.safeArea.top - view.safeArea.bottom) / (view.scale || 1);
+          cam.aspect = logicalH > 0 ? logicalW / logicalH : 1.7;
+          this.rig.update(dt, me, st.ball, lookDelta.x, lookDelta.y, cam);
           following = true;
         }
       }
     }
     this.applyCamera();
     this.updateBallArrow(following);
+    this.updateMarkers(dt);
+    this.updateNameTags(st);
+  }
+
+  /** Ground ring on the ball, and a feet ring while it is yours. */
+  private updateMarkers(dt: number): void {
+    const markers = this.markers;
+    const st = this.state;
+    if (!markers || !st) return;
+    const show = this.stage === "play" && !this.curCer;
+    markers.setVisible(show);
+    if (!show) return;
+    const owner = st.ball.owner;
+    const carrier = owner == null ? null : st.players[owner];
+    const me = st.players[this.myId];
+    let mode: MarkerMode = "loose";
+    if (carrier && me) mode = carrier.id === me.id ? "you" : carrier.team === me.team ? "mate" : "opp";
+    markers.place(st.ball.x, st.ball.z, me?.x ?? st.ball.x, me?.z ?? st.ball.z, mode, dt);
+  }
+
+  /** Three plates at most during play: you, the carrier, and the nearest other. */
+  private updateNameTags(st: SimState): void {
+    const showAll = this.stage !== "play" || !!this.curCer;
+    const me = st.players[this.myId];
+    let nearest = -1;
+    if (!showAll && me) {
+      let best = Infinity;
+      const owner = st.ball.owner;
+      for (const p of st.players) {
+        if (p.id === this.myId || p.id === owner) continue;
+        const d = (p.x - me.x) * (p.x - me.x) + (p.z - me.z) * (p.z - me.z);
+        if (d < best) {
+          best = d;
+          nearest = p.id;
+        }
+      }
+    }
+    const owner = st.ball.owner;
+    for (let i = 0; i < st.players.length; i++) {
+      const v = this.views[i];
+      if (!v) continue;
+      v.setNameVisible(showAll || i === this.myId || i === owner || i === nearest);
+    }
+  }
+
+  /** Practice: the lone human takes a teammate who is already on the ball. */
+  private adoptSeat(st: SimState, next: number): void {
+    const prev = st.players[this.myId];
+    this.views[this.myId]?.setName(prev?.name || "", false);
+    this.myId = next;
+    this.views[next]?.setName(T("You"), true);
   }
 
   /** Copies the rig onto the scene camera. */
@@ -788,6 +916,9 @@ export class MatchController {
     this.d.hud.setClock(st.time, st.half, st.halfLength);
     this.d.hud.setScore(st.score[0], st.score[1]);
     this.d.hud.setMouseHint(!this.d.input.touchMode && !this.d.input.pointerLocked);
+    const objective = this.scenario === "equalizer" ? T("Score to level") : this.scenario === "hold-lead" ? T("Protect the lead") : "";
+    this.d.hud.setObjective(this.stage === "play" ? objective : "");
+    this.d.hud.setHasBall(this.stage === "play" && st.ball.owner === this.myId);
   }
 
   private finishMatch(winner: number | null, abandoned = false): void {
@@ -822,6 +953,8 @@ export class MatchController {
     this.stadium = null;
     this.ball?.dispose();
     this.ball = null;
+    this.markers?.dispose();
+    this.markers = null;
     this.coin?.dispose();
     this.coin = null;
     this.cerViews?.dispose();
@@ -839,6 +972,8 @@ export class MatchController {
     this.excitement = 0.3;
     this.stage = "idle";
     this.pausedFlag = false;
+    this.scenario = null;
+    this.switchCool = 0;
   }
 
   dispose(): void {

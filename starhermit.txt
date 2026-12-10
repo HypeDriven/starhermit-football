@@ -30,10 +30,10 @@ server=server.js
 # left/right rotate the player. The shoot key is contextual: a quick tap passes,
 # holding charges a shot.
 # Format: control.<action>=<KeyboardEvent.code>[+<code>...] | <label>
-control.up=KeyW+ArrowUp | Run forward
-control.down=KeyS+ArrowDown | Backpedal
-control.left=KeyA+ArrowLeft | Turn left
-control.right=KeyD+ArrowRight | Turn right
+control.up=KeyW+ArrowUp | Move up (away from the camera)
+control.down=KeyS+ArrowDown | Move down (toward the camera)
+control.left=KeyA+ArrowLeft | Move left
+control.right=KeyD+ArrowRight | Move right
 control.shoot=Space+KeyJ | Shoot (hold) / tap to pass
 control.pass=KeyL | Pass
 control.tackle=KeyK | Slide tackle / pressure
@@ -50,8 +50,8 @@ cover=cover.jpg
 # default pad controls; players rebind keys and pads in the runtime's Options.
 engine.api=1
 engine.entry=engine/src/main.ts
-engine.version=1.55.0
-engine.minor=55
+engine.version=1.62.0
+engine.minor=62
 engine.pipelines=async
 engine.capabilities=platform,voice,clipboard,storage
 engine.ray_tracing=auto

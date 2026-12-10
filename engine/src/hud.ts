@@ -27,7 +27,7 @@ const POWER_FILL: ColorLike = [0, 0, 0, 0.55];
 const HINT_FILL: ColorLike = [4 / 255, 9 / 255, 15 / 255, 0.78];
 const MENU_FILL: ColorLike = [4 / 255, 9 / 255, 15 / 255, 0.7];
 /** The ball arrow's box (glyph + label) for its clamp, logical px. */
-export const ARROW_HALF = { width: 20, height: 22 };
+export const ARROW_HALF = { width: 28, height: 40 };
 
 export interface HudButton {
   x: number;
@@ -47,6 +47,10 @@ export interface Hud {
   banner(text: string, ms?: number): void;
   /** The ball arrow (null hides it) and the ball's distance in meters. */
   setArrow(arrow: Arrow | null, distM: number): void;
+  /** Scenario line under the score bar; "" hides it. Already translated. */
+  setObjective(text: string): void;
+  /** Gold "YOU HAVE THE BALL" under the objective while the local player has it. */
+  setHasBall(show: boolean): void;
   setMouseHint(show: boolean): void;
   setMic(visible: boolean, muted: boolean): void;
   /** Whether the ☰ match-menu button shows (during play). */
@@ -120,6 +124,8 @@ export function createHud(): Hud {
   let arrow: Arrow | null = null;
   let arrowDist = "";
   let arrowMetres = NaN;
+  let objective = "";
+  let hasBall = false;
   let mouseHint = false;
   let micVisible = false;
   let micMuted = false;
@@ -136,7 +142,10 @@ export function createHud(): Hud {
   const scoreWidth = measurer(800, 0.05);
   const clockWidth = measurer(800);
   const hintWidth = measurer(700, 0.06);
+  const objectiveWidth = measurer(800);
+  const ballWidth = measurer(800);
   const micWidth = measurer(700);
+  const ballT = translation();
   let clockText = "00:00";
   let clockShown = NaN;
   let clockShownHalf = NaN;
@@ -152,6 +161,7 @@ export function createHud(): Hud {
   const clockStyle = { size: 0, color: ACCENT2, weight: 800 };
   const arrowShadow = { color: [0, 0, 0, 0.8] as ColorLike, x: 0, y: 0 };
   const arrowStyle = { size: 0, color: "#ffffff", align: "center" as const, weight: 700, shadow: arrowShadow };
+  const chipStyle = { size: 0, color: TEXT, align: "center" as const, weight: 800 };
   const hintStyle = { size: 0, color: "#d7e1e9", letterSpacing: 0, weight: 700 };
   const powerClip = { clip: { x: 0, y: 0, width: 0, height: 0 } };
   const glow: [number, number, number, number] = [39 / 255, 174 / 255, 96 / 255, 0];
@@ -244,20 +254,41 @@ export function createHud(): Hud {
     const cx = arrow.px;
     const cy = arrow.py - 6 * s;
     const tri = (out: [number, number][], k: number): [number, number][] => {
-      out[0]![0] = cx + dx * 12 * s * k;
-      out[0]![1] = cy + dy * 12 * s * k;
-      out[1]![0] = cx - dx * 8 * s * k + px * 10 * s * k;
-      out[1]![1] = cy - dy * 8 * s * k + py * 10 * s * k;
-      out[2]![0] = cx - dx * 8 * s * k - px * 10 * s * k;
-      out[2]![1] = cy - dy * 8 * s * k - py * 10 * s * k;
+      out[0]![0] = cx + dx * 20 * s * k;
+      out[0]![1] = cy + dy * 20 * s * k;
+      out[1]![0] = cx - dx * 13 * s * k + px * 16 * s * k;
+      out[1]![1] = cy - dy * 13 * s * k + py * 16 * s * k;
+      out[2]![0] = cx - dx * 13 * s * k - px * 16 * s * k;
+      out[2]![1] = cy - dy * 13 * s * k - py * 16 * s * k;
       return out;
     };
     draw.polygon(tri(glyphShadow, 1.35), GLYPH_SHADOW); // the glyph's dark text shadow
-    draw.polygon(tri(glyph, 1), "#ffffff");
-    const size = 11.2 * s; // #ball-arrow-dist 0.7rem
+    draw.polygon(tri(glyph, 1), "#ffd54a");
+    const size = 13 * s; // #ball-arrow-dist
     arrowStyle.size = size;
     arrowShadow.y = s;
-    draw.text(arrowDist, cx, cy + 14 * s, __l10nDrawOptions(arrowStyle));
+    draw.text(arrowDist, cx, cy + 22 * s, __l10nDrawOptions(arrowStyle));
+  }
+
+  /** A short line under the score bar. Returns the y under the chip. */
+  function drawChip(text: string, y: number, W: number, s: number, color: string, widthOf: (t: string, size: number) => number): number {
+    const size = 13 * s;
+    const tw = widthOf(text, size);
+    const padX = 10 * s;
+    const h = size + 8 * s;
+    const w = Math.min(W - 12 * s, tw + padX * 2);
+    const x = W / 2 - w / 2;
+    panel(x, y, w, h, 8 * s, s);
+    chipStyle.size = size;
+    chipStyle.color = color;
+    draw.text(text, W / 2, y + 4 * s, __l10nDrawOptions(chipStyle));
+    return y + h + 4 * s;
+  }
+
+  function drawCallouts(W: number, s: number, top: number): void {
+    let y = top + 42 * s;
+    if (objective) y = drawChip(objective, y, W, s, TEXT, objectiveWidth);
+    if (hasBall) drawChip(ballT("YOU HAVE THE BALL"), y, W, s, ACCENT2, ballWidth);
   }
 
   function drawPower(W: number, H: number, s: number, bottomInset: number): void {
@@ -306,7 +337,7 @@ export function createHud(): Hud {
 
   function drawMouseHint(W: number, H: number, s: number, bottomInset: number): void {
     if (!mouseHint) return;
-    const text = hintT("CLICK THE PITCH FOR MOUSE CAMERA · LEFT SHOOT · RIGHT PASS · MIDDLE TACKLE");
+    const text = hintT("WASD MOVE · SPACE SHOOT (TAP = PASS) · L PASS · K TACKLE · CLICK THE PITCH FOR MOUSE CAMERA");
     const size = 11.2 * s; // #mouse-hint 0.7rem
     const spacing = 0.06 * size;
     const tw = hintWidth(text, size);
@@ -369,6 +400,8 @@ export function createHud(): Hud {
         arrow = null;
         power = 0;
         bannerText = "";
+        objective = "";
+        hasBall = false;
         mouseHint = false;
         menuVisible = false;
         clockSet = false;
@@ -406,6 +439,12 @@ export function createHud(): Hud {
         arrowDist = `${metres}m`;
       }
     },
+    setObjective(text: string): void {
+      objective = text;
+    },
+    setHasBall(show: boolean): void {
+      hasBall = show;
+    },
     setMouseHint(show: boolean): void {
       mouseHint = show;
     },
@@ -431,6 +470,7 @@ export function createHud(): Hud {
       const top = Math.max(10 * s, f.safeArea.top);
       const now = performance.now();
       drawScorebar(W, s, top);
+      drawCallouts(W, s, top);
       drawArrow(s);
       drawPower(W, H, s, f.safeArea.bottom);
       drawBanner(W, H, s, now);

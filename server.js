@@ -181,6 +181,11 @@ var BALL_SLOWDOWN = 0.88;      // dribbling pace factor
 var CONTROL_RADIUS = 0.95;     // gain possession distance
 var STEAL_RADIUS = 0.62;       // proximity poke distance
 var TACKLE_RANGE = 1.5;
+var SHIELD_STRENGTH = 0.75;    // max fraction of poke chance removed by shielding
+var PLAYSTYLES = ['Balanced', 'Sprinter', 'Dribbler', 'Finisher', 'Tackler', 'Playmaker'];
+// Match presets scale acceleration and turn rate: quick = snappy touches, heavy = weighty.
+var PRESETS = { arcade: { accel: 22, turn: 1 }, quick: { accel: 32, turn: 1.25 }, heavy: { accel: 15, turn: 0.8 } };
+var GK_PARRY_SPEED = 12;       // shots faster than this can be parried or spilled
 var GRAVITY = -21;             // arcade gravity (snappier arcs)
 var BALL_R = 0.11;
 var RESTITUTION = 0.55;
@@ -279,6 +284,7 @@ function createMatch(opts) {
         id: i, team: t, slot: s, role: roleForSlot(s, teamSize),
         userId: r.userId != null ? r.userId : null, name: r.name, isAi: !!r.isAi,
         personality: r.personality || makePersonality(rng),
+        style: PLAYSTYLES[(Math.imul(seed ^ (i * 2654435761), 2246822519) >>> 7) % PLAYSTYLES.length],
         x: 0, z: 0, vx: 0, vz: 0, facing: t === 0 ? 0 : Math.PI,
         anim: 'idle', animSpeed: 0, phase: rng() * 6.28,
         kickT: 0, tackleT: 0, stunT: 0, diveT: 0, diveDir: 0,
@@ -288,6 +294,7 @@ function createMatch(opts) {
   }
   var state = {
     teamSize: teamSize, pitch: pitch, halfLength: halfLength,
+    preset: PRESETS[opts.preset] ? opts.preset : 'arcade', assist: !!opts.assist,
     rngState: rngState, rng: null,
     aiPlans: {},               // per-player AI decision cache (JSON-safe)
     players: players,
@@ -304,6 +311,40 @@ function createMatch(opts) {
   attachRng(state); // state.rng continues the same stream used above
   resetKickoff(state, 0);
   return state;
+}
+
+// Offline challenge starts use the same ball, clock and AI as a normal match.
+// Slot 2 is the blue forward.
+function createScenario(id, name) {
+  var equalizer = id === 'equalizer';
+  if (!equalizer && id !== 'hold-lead') throw new Error('Unknown practice scenario');
+  var roster = [];
+  roster[2] = { userId: null, name: name, isAi: false };
+  var state = createMatch({ teamSize: 3, roster: roster, seed: equalizer ? 4082 : 7129 });
+  state.half = 2;
+  state.time = state.halfLength * 2 - (equalizer ? 24 : 12);
+  state.score = equalizer ? [0, 1] : [1, 0];
+  resetKickoff(state, equalizer ? 0 : 1);
+
+  var carrier = state.players[equalizer ? 2 : 4];
+  if (equalizer) {
+    carrier.x = -state.pitch.L / 2 + 6;
+    carrier.z = 0;
+    carrier.facing = Math.PI;
+    state.players[3].z = state.pitch.goalW * 0.45;
+  } else {
+    carrier.x = state.pitch.L / 2 - 15;
+    carrier.z = 1.5;
+    carrier.facing = 0;
+    state.players[2].x = carrier.x + 2.4;
+    state.players[2].z = carrier.z + 0.6;
+    state.players[2].facing = Math.PI;
+  }
+  state.ball.x = carrier.x + Math.cos(carrier.facing) * 0.5;
+  state.ball.z = carrier.z + Math.sin(carrier.facing) * 0.5;
+  state.ball.owner = carrier.id;
+  state.ball.lastTouch = carrier.id;
+  return { state: state, playerId: 2 };
 }
 
 function makePersonality(rng) {
@@ -476,7 +517,7 @@ function stepPlayer(state, p, input, dt) {
   var steer = input.turn != null;
   var mag, nx, nz;
   if (steer) {
-    var nf = p.facing + clamp(input.turn, -1, 1) * TURN_RATE * dt;
+    var nf = p.facing + clamp(input.turn, -1, 1) * TURN_RATE * (PRESETS[state.preset] || PRESETS.arcade).turn * dt;
     p.facing = Math.atan2(Math.sin(nf), Math.cos(nf));
     var f = clamp(Number(input.fwd) || 0, -1, 1);
     mag = Math.abs(f);
@@ -491,14 +532,14 @@ function stepPlayer(state, p, input, dt) {
   // target speed
   var speed = 0;
   if (mag > 0.01) {
-    speed = input.sprint ? SPRINT_SPEED : (mag > 0.45 ? RUN_SPEED : WALK_SPEED);
+    speed = input.sprint ? SPRINT_SPEED * (p.style === 'Sprinter' ? 1.06 : 1) * boostSpeed(p) : (mag > 0.45 ? RUN_SPEED : WALK_SPEED);
     if (steer && input.fwd < 0) speed = WALK_SPEED * 0.9; // backpedal
     speed *= Math.min(1, mag * 1.6);
-    if (hasBall) speed *= BALL_SLOWDOWN;
+    if (hasBall) speed *= p.style === 'Dribbler' ? 0.95 : BALL_SLOWDOWN;
   }
 
   // acceleration
-  var accel = 22;
+  var accel = (PRESETS[state.preset] || PRESETS.arcade).accel;
   var tx = nx * speed, tz = nz * speed;
   p.vx += clamp(tx - p.vx, -accel * dt, accel * dt);
   p.vz += clamp(tz - p.vz, -accel * dt, accel * dt);
@@ -563,7 +604,7 @@ function stepPlayer(state, p, input, dt) {
 
 function clampToPitch(state, p) {
   var L = state.pitch.L, W = state.pitch.W;
-  var m = 1.5; // may step just off the pitch
+  var m = 0.4; // may step just off the pitch
   p.x = clamp(p.x, -L / 2 - m, L / 2 + m);
   p.z = clamp(p.z, -W / 2 - m, W / 2 + m);
 }
@@ -591,12 +632,14 @@ function doShoot(state, p, power) {
   var aimY = BALL_R + state.rng() * Math.max(0, state.pitch.goalH - BALL_R) * 0.9;
   var goalDx = gx - p.x, goalDz = aimZ - p.z;
   var goalDist = Math.hypot(goalDx, goalDz) || 1;
-  var dx = Math.cos(p.facing) * 0.9 + (goalDx / goalDist) * 0.1;
-  var dz = Math.sin(p.facing) * 0.9 + (goalDz / goalDist) * 0.1;
+  var aid = (p.style === 'Finisher' ? 0.2 : 0.1) + (p.dev ? p.dev.finishing * 0.02 : 0) + (p.form || 0) * 0.02;
+  if (state.assist && !p.isAi) aid = Math.max(aid, 0.4); // smart assist: stronger aim toward goal
+  var dx = Math.cos(p.facing) * (1 - aid) + (goalDx / goalDist) * aid;
+  var dz = Math.sin(p.facing) * (1 - aid) + (goalDz / goalDist) * aid;
   var d = Math.hypot(dx, dz) || 1;
   dx /= d; dz /= d;
 
-  var spd = 15 + power * 11;
+  var spd = (15 + power * 11) * (p.style === 'Finisher' ? 1.05 : 1);
   var naturalElev = 0.12 + power * 0.3 * state.rng() + (goalDist / state.pitch.L) * 0.3;
   var goalElev = clamp((aimY - b.y) / goalDist, -0.2, 0.65);
   var elev = naturalElev * 0.9 + goalElev * 0.1;
@@ -636,7 +679,7 @@ function doPass(state, p) {
     var d = Math.hypot(dx, dz);
     if (d < 2 || d > 45) continue;
     var da = Math.abs(angDiff(Math.atan2(dz, dx), p.facing));
-    if (da > 1.25) continue;                          // must be roughly ahead
+    if (da > (state.assist && !p.isAi ? 1.7 : 1.25)) continue; // smart assist widens the pass cone                          // must be roughly ahead
     if (!laneClear(state, p, q, 1.1)) continue;       // must have line of sight
     var gd = Math.hypot(q.x - gx, q.z);               // nearest to their goal
     if (gd < bestGoalDist) { bestGoalDist = gd; best = q; }
@@ -656,7 +699,7 @@ function doPass(state, p) {
   }
   var dir = Math.atan2(best.z - p.z, best.x - p.x);
   var dd = Math.hypot(best.x - p.x, best.z - p.z);
-  var spd = clamp(9 + dd * 0.42, 10, 24);
+  var spd = clamp(9 + dd * 0.42, 10, 24) * (p.style === 'Playmaker' ? 1.1 : 1) * (1 + (p.dev ? p.dev.passing * 0.02 : 0));
   // lead the receiver slightly
   var lead = 0.35;
   var tx2 = best.x + best.vx * lead;
@@ -668,6 +711,18 @@ function doPass(state, p) {
   b.x = p.x + Math.cos(dir) * 0.6; b.z = p.z + Math.sin(dir) * 0.6;
   b.y = Math.max(b.y, 0.15);
   push(state, { type: 'kick', player: p.id, power: 0.45, kind: 'pass' });
+}
+
+// Shielding: 0..1, how fully carrier `p` has the body between the ball (held
+// ahead of the facing) and challenger `q`. 0 when q is level or in front; 1 when
+// directly behind. A sprinting carrier cannot shield (heavy touches).
+function shieldFactor(p, q) {
+  if (Math.hypot(p.vx, p.vz) > 6) return 0;
+  var dx = q.x - p.x, dz = q.z - p.z;
+  var d = Math.hypot(dx, dz);
+  if (d < 1e-6) return 0;
+  var cos = (dx * Math.cos(p.facing) + dz * Math.sin(p.facing)) / d;
+  return clamp((-cos - 0.2) / 0.8, 0, 1);
 }
 
 // Ball pops loose (tackle, heavy touch).
@@ -704,7 +759,10 @@ function stepBall(state, dt) {
     for (var qi = 0; qi < state.players.length; qi++) {
       var q = state.players[qi];
       if (q.team === p.team || q.stunT > 0 || q.tackleT > 0) continue;
-      if (dist(p, q) < STEAL_RADIUS && state.rng() < dt * (stealRate + q.personality.aggression)) {
+      // shielding: a carrier with the body between ball and challenger rides the poke
+      var pokeRate = (stealRate + q.personality.aggression + (q.style === 'Tackler' ? 0.3 : 0)) * (1 - SHIELD_STRENGTH * shieldFactor(p, q))
+        * (p.style === 'Dribbler' ? 0.8 : 1) * (state.assist && !p.isAi ? 0.85 : 1);
+      if (dist(p, q) < STEAL_RADIUS && state.rng() < dt * pokeRate) {
         looseBall(state, q, 2.6);
         push(state, { type: 'steal', player: q.id, from: p.id });
         break;
@@ -764,6 +822,22 @@ function stepBall(state, dt) {
       // slow enough, or GK claim
       var spd = Math.hypot(b.vx, b.vz);
       if (spd < 9 || (pl.role === 'GK' && spd < 16)) {
+        if (pl.role === 'GK' && spd > GK_PARRY_SPEED && nearOwnGoal(state, pl)) {
+          // handling: hard shots are parried away or spilled in front, softer ones held
+          var hr = state.rng() * (1 + (pl.personality.positioning - 0.65));
+          var away = pl.x > 0 ? -1 : 1;
+          if (hr < 0.3) {
+            b.vx = -b.vx * 0.35 - away * 2; b.vz = b.vz + (state.rng() - 0.5) * 9; b.vy = 2.5;
+            b.lastTouch = pl.id; pl.kickT = 0.3;
+            push(state, { type: 'parry', player: pl.id });
+            break;
+          } else if (hr < 0.55) {
+            b.vx *= 0.15; b.vz *= 0.15; b.vy = 1.2;
+            b.lastTouch = pl.id; pl.kickT = 0.25;
+            push(state, { type: 'spill', player: pl.id });
+            break;
+          }
+        }
         b.owner = pl.id; b.lastTouch = pl.id;
         push(state, { type: 'control', player: pl.id });
         break;
@@ -1356,6 +1430,32 @@ function recordReplayFrame(state) {
 var ELO_DEFAULT = 1200;
 var ELO_K = 32;
 var ELO_MIN = 100;
+var DEV_CAP = 5;
+var WEEK_MS = 7 * 24 * 3600 * 1000;
+
+// Division ladder: ten divisions by rating, Division 10 below 1100 up to Division 1 from 1900.
+function divisionFor(elo) { return clamp(10 - Math.floor((elo - 1000) / 100), 1, 10); }
+
+// Match development: every finished match adds one point, cycling pace, passing, finishing (cap 5 each).
+function developmentFor(matches) {
+  var n = Math.max(0, matches | 0), d = { pace: 0, passing: 0, finishing: 0 };
+  var keys = ['pace', 'passing', 'finishing'];
+  for (var i = 0; i < n; i++) { var k = keys[i % 3]; if (d[k] < DEV_CAP) d[k]++; }
+  return d;
+}
+
+// Weekly form: from the calendar week and the player id, one in three is sharp (+1), one in three flat (-1).
+function weeklyForm(userId, now) {
+  var week = Math.floor((now || 0) / WEEK_MS), h = week | 0, s = String(userId);
+  for (var i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return [-1, 0, 1][(h >>> 9) % 3];
+}
+
+// Applies a human's development and form to their footballer.
+function applyBoosts(p, dev, form) {
+  p.dev = dev; p.form = form;
+}
+function boostSpeed(p) { return 1 + (p.dev ? p.dev.pace * 0.01 : 0) + (p.form || 0) * 0.03; }
 
 // Standard Elo on team averages over each team's HUMANS; the same delta
 // applies to every human on a team. Returns null when either team has no
@@ -1383,6 +1483,8 @@ function computeRatings(state, winner) {
     for (var i = 0; i < uids[t].length; i++) {
       var d = docs[uids[t][i]];
       d.elo = Math.max(ELO_MIN, d.elo + deltas[t]);
+      d.matches = (d.matches | 0) + 1;
+      d.division = divisionFor(d.elo);
       if (winner === -1) d.draws++;
       else if (winner === t) d.wins++;
       else d.losses++;
@@ -1680,7 +1782,8 @@ globalThis.game = {
         };
       }
     }
-    var match = createMatch({ teamSize: teamSize, roster: simRoster, seed: seed });
+    var meta = (ctx.room && ctx.room.metadata) || {};
+    var match = createMatch({ teamSize: teamSize, roster: simRoster, seed: seed, preset: meta.preset, assist: meta.assist });
     var stored = ctx.playerStates || {};
     var playerDocs = {};
     var replayRoster = [];
@@ -1695,8 +1798,13 @@ globalThis.game = {
         playerDocs[uid] = {
           elo: typeof src.elo === 'number' ? src.elo : ELO_DEFAULT,
           wins: src.wins | 0, losses: src.losses | 0, draws: src.draws | 0,
+          matches: src.matches | 0,
         };
       }
+    }
+    for (var bp = 0; bp < match.players.length; bp++) {
+      var bu = simRoster[bp].userId;
+      if (bu && playerDocs[bu]) applyBoosts(match.players[bp], developmentFor(playerDocs[bu].matches), weeklyForm(bu, ctx.now));
     }
     var state = {
       v: 1,
@@ -1877,6 +1985,9 @@ globalThis.FootballSim = {
   CONTROL_RADIUS: CONTROL_RADIUS,
   STEAL_RADIUS: STEAL_RADIUS,
   TACKLE_RANGE: TACKLE_RANGE,
+  SHIELD_STRENGTH: SHIELD_STRENGTH,
+  divisionFor: divisionFor, developmentFor: developmentFor, weeklyForm: weeklyForm,
+  shieldFactor: shieldFactor,
   GRAVITY: GRAVITY,
   BALL_R: BALL_R,
   RESTITUTION: RESTITUTION,
@@ -1889,6 +2000,7 @@ globalThis.FootballSim = {
   makeRng: makeRng,
   attachRng: attachRng,
   createMatch: createMatch,
+  createScenario: createScenario,
   makePersonality: makePersonality,
   resetKickoff: resetKickoff,
   attackSign: attackSign,

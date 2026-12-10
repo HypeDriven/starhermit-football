@@ -1,0 +1,16 @@
+# viewport 390x844@3
+until 1200 =SCENARIO CHALLENGES
+touch =SCENARIO CHALLENGES
+until 120 =Finish level or ahead
+touch =Finish level or ahead
+until 1800 2nd 02:36
+save equalizer-start
+swipe 83% 92% 83% 92% 30
+until 150 GOAL!
+save equalizer-goal
+until 2700 =CHALLENGE COMPLETE
+expect 1 – 1
+save equalizer-result
+touch =RESTART PRACTICE
+until 1800 2nd 02:36
+save equalizer-retry

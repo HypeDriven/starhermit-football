@@ -1,6 +1,17 @@
 // Small per-frame models: crowd excitement following the action and
 // distance-based voice volume (spec.md §9 and §13).
 
+/** Crowd-bed gain for an excitement of 0..1, eased in script (`tau` 0.4 s).
+ * The host caps automation events, so the bed must not schedule a ramp. */
+export function nextBedGain(current: number, excitement: number, dt: number): number {
+  const e = Math.min(1, Math.max(0, excitement));
+  const target = Math.pow(e, 1.4) * 0.5;
+  if (!Number.isFinite(current)) return target;
+  const step = Math.min(0.1, Math.max(0, dt));
+  const k = 1 - Math.exp(-step / 0.4);
+  return current + (target - current) * k;
+}
+
 /** Crowd excitement eases toward the ball's danger near either goal. */
 export function nextExcitement(excitement: number, ballX: number, pitchL: number, dt: number): number {
   const halfL = pitchL / 2;

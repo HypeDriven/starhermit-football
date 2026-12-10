@@ -7,6 +7,16 @@ import type { Vec3Like } from "./math.ts";
 
 export const BASE_FOV = 55;
 
+/** Pitch the in-match camera must stay inside, and the goal being attacked. */
+export interface CameraFrame {
+  halfL: number;
+  halfW: number;
+  /** World x of the goal mouth the followed player is attacking. */
+  goalX: number;
+  /** View width / height. A narrow window (a phone) uses a higher, shorter rig. */
+  aspect?: number;
+}
+
 /** What the camera follows. */
 export interface FollowTarget {
   x: number;
@@ -29,15 +39,17 @@ export class FollowRig {
   private readonly desiredLook: Vec3Like = { x: 0, y: 0, z: 0 };
   /** Smoothed camera yaw (world angle in the x/z plane). */
   yaw = 0;
-  dist = 13;
-  height = 7;
+  dist = 15;
+  height = 9;
   heightOffset = 0;
   manualCamera = false;
   sprintFov = 0;
   fov = BASE_FOV;
 
-  /** Follow `target`; `lookX`/`lookY` are this frame's mouse-look pixels. */
-  update(dt: number, target: FollowTarget, ball: BallLike, lookX: number, lookY: number): void {
+  /** Follow `target`; `lookX`/`lookY` are this frame's mouse-look pixels.
+   * `frame`, during play, keeps the camera inside the pitch and aims it
+   * between the player, the ball and the attacked goal. */
+  update(dt: number, target: FollowTarget, ball: BallLike, lookX: number, lookY: number, frame?: CameraFrame): void {
     // Look direction: the way the player faces; the camera swings behind it.
     const mvSpd = Math.hypot(target.vx || 0, target.vz || 0);
     let dirX = Math.cos(target.facing || 0);
@@ -51,34 +63,93 @@ export class FollowRig {
         dirZ /= bd;
       }
     }
-    const targetYaw = Math.atan2(dirZ, dirX);
+    // The camera turns toward the ball once it is a few metres away (so it stays in
+    // view and does not circle with every strafe), and toward the facing when close.
+    const bx = ball.x - target.x;
+    const bz = ball.z - target.z;
+    const bdist = Math.hypot(bx, bz);
+    const towardBall = Math.min(1, Math.max(0, (bdist - 3) / 6));
+    let targetYaw = Math.atan2(dirZ + (bz / (bdist || 1) - dirZ) * towardBall, dirX + (bx / (bdist || 1) - dirX) * towardBall);
     if (lookX || lookY) {
       this.yaw += lookX * 0.0025;
       this.heightOffset = clamp(this.heightOffset - lookY * 0.018, -2.2, 5.5);
       this.manualCamera = true;
+    }
+    // A run down the wing would otherwise stare along the boards. A small
+    // blend toward the attacked goal is enough; a stronger one swings the
+    // narrow phone view off the player.
+    const aspect = frame?.aspect && frame.aspect > 0 ? frame.aspect : 1.7;
+    const narrow = !!frame && aspect < 0.9;
+    if (frame && !this.manualCamera) {
+      const goalYaw = Math.atan2(-target.z, frame.goalX - target.x);
+      const blend = narrow ? 0.12 : 0.2;
+      targetYaw = Math.atan2(
+        Math.sin(targetYaw) * (1 - blend) + Math.sin(goalYaw) * blend,
+        Math.cos(targetYaw) * (1 - blend) + Math.cos(goalYaw) * blend,
+      );
     }
     // Before the mouse is used, keep the automatic ball camera; afterwards
     // it becomes a gentle assist that never wrestles control away.
     const yawAssist = this.manualCamera ? 0.42 : 3.2;
     this.yaw += angDelta(targetYaw, this.yaw) * Math.min(1, dt * yawAssist);
 
-    // camera sits behind & above the player
+    // Behind and above the player. During play the rig sits closer than the
+    // cinematic default, and a phone (narrow aspect) rises so the player and
+    // the ball fit the short horizontal field instead of sliding off the side.
     const sprinting = mvSpd > 6;
-    this.dist += ((sprinting ? 15 : 13) - this.dist) * Math.min(1, dt * 2);
-    this.height += ((sprinting ? 7.5 : 7) + this.heightOffset - this.height) * Math.min(1, dt * 2);
+    let extra = 0;
+    if (frame && !this.manualCamera) {
+      const goalSpan = Math.abs(frame.goalX - target.x);
+      extra = Math.min(narrow ? 1.2 : 1.6, Math.max(0, bdist - 10) * 0.08 + Math.max(0, goalSpan - 28) * 0.03);
+    }
+    let wantDist = sprinting ? 17 : 15;
+    let wantHeight = sprinting ? 10 : 9;
+    if (frame) {
+      wantDist = (sprinting ? (narrow ? 9.2 : 13.6) : (narrow ? 8.5 : 12.5)) + extra * 0.2;
+      wantHeight = (sprinting ? (narrow ? 12.2 : 8.2) : (narrow ? 11.5 : 7.6)) + extra;
+    }
+    this.dist += (wantDist - this.dist) * Math.min(1, dt * 2);
+    this.height += (wantHeight + this.heightOffset - this.height) * Math.min(1, dt * 2);
     const d = this.desired;
     d.x = target.x - Math.cos(this.yaw) * this.dist;
     d.y = this.height;
     d.z = target.z - Math.sin(this.yaw) * this.dist;
+    // Stay on the grass. A camera past the touchline looks through the boards.
+    if (frame) {
+      const ix = Math.max(2, frame.halfL - 1.6);
+      const iz = Math.max(2, frame.halfW - 1.6);
+      const ox = d.x;
+      const oz = d.z;
+      d.x = clamp(d.x, -ix, ix);
+      d.z = clamp(d.z, -iz, iz);
+      // Sliding the camera in from behind the boards would leave it beside
+      // the player. The lost distance becomes height, so the view stays on them.
+      const shove = Math.hypot(d.x - ox, d.z - oz);
+      if (shove > 0.4) d.y += Math.min(4.5, shove * 0.4);
+    }
     const k = 1 - Math.exp(-6 * dt);
     lerp3(this.pos, d, k);
 
     const viewDirX = this.manualCamera ? Math.cos(this.yaw) : dirX;
     const viewDirZ = this.manualCamera ? Math.sin(this.yaw) : dirZ;
     const dl = this.desiredLook;
-    dl.x = target.x + viewDirX * 6;
-    dl.y = 1.2;
-    dl.z = target.z + viewDirZ * 6;
+    if (frame && !this.manualCamera) {
+      // A short lead toward the ball and the attacked goal. The player is
+      // then pulled back onto the view axis: a look point at the far goal
+      // puts them outside a phone's horizontal field.
+      const gw = narrow ? 0.08 : 0.16;
+      const bw = narrow ? 0.2 : 0.26;
+      const pw = 1 - gw - bw;
+      dl.x = target.x * pw + ball.x * bw + frame.goalX * gw;
+      dl.y = 1.1;
+      dl.z = target.z * (1 - bw * 0.85) + ball.z * (bw * 0.85);
+      const halfH = Math.atan(Math.tan((BASE_FOV * Math.PI) / 360) * Math.max(0.35, aspect));
+      containLook(d, dl, target.x, 1, target.z, halfH * 0.3);
+    } else {
+      dl.x = target.x + viewDirX * 6;
+      dl.y = 1.2;
+      dl.z = target.z + viewDirZ * 6;
+    }
     lerp3(this.look, dl, k);
 
     // FOV kick at sprint
@@ -100,6 +171,55 @@ export class FollowRig {
     lerp3(this.pos, from, k);
     lerp3(this.look, point, k);
   }
+}
+
+/** Shrink `look` toward the player until the angle at `cam` is within `maxAng`. */
+function containLook(cam: Vec3Like, look: Vec3Like, px: number, py: number, pz: number, maxAng: number): void {
+  const vx = px - cam.x;
+  const vy = py - cam.y;
+  const vz = pz - cam.z;
+  const lx = look.x - cam.x;
+  const ly = look.y - cam.y;
+  const lz = look.z - cam.z;
+  const vd = Math.hypot(vx, vy, vz);
+  const ld = Math.hypot(lx, ly, lz);
+  if (vd < 1e-4 || ld < 1e-4) return;
+  const dot = clamp((vx * lx + vy * ly + vz * lz) / (vd * ld), -1, 1);
+  const ang = Math.acos(dot);
+  if (ang <= maxAng + 1e-4) return;
+  const nx = vx / vd;
+  const ny = vy / vd;
+  const nz = vz / vd;
+  const qx = lx / ld;
+  const qy = ly / ld;
+  const qz = lz / ld;
+  // The blend that lands on maxAng. A straight mix overshoots the angle.
+  let lo = 0;
+  let hi = 1;
+  let sx = nx;
+  let sy = ny;
+  let sz = nz;
+  for (let i = 0; i < 14; i++) {
+    const t = (lo + hi) * 0.5;
+    sx = nx * (1 - t) + qx * t;
+    sy = ny * (1 - t) + qy * t;
+    sz = nz * (1 - t) + qz * t;
+    const sd = Math.hypot(sx, sy, sz) || 1;
+    const d2 = clamp((nx * sx + ny * sy + nz * sz) / sd, -1, 1);
+    if (Math.acos(d2) > maxAng) hi = t;
+    else lo = t;
+  }
+  const t = lo;
+  sx = nx * (1 - t) + qx * t;
+  sy = ny * (1 - t) + qy * t;
+  sz = nz * (1 - t) + qz * t;
+  const sd = Math.hypot(sx, sy, sz) || 1;
+  sx /= sd;
+  sy /= sd;
+  sz /= sd;
+  look.x = cam.x + sx * ld;
+  look.y = cam.y + sy * ld;
+  look.z = cam.z + sz * ld;
 }
 
 /** A ball projected to normalized device coordinates (three.js's

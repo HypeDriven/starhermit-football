@@ -1,0 +1,62 @@
+# viewport 1280x720
+until 1200 =PRACTICE vs AI
+save 01-menu
+click =PRACTICE vs AI
+frames 300
+save 02-walkout
+until 2000 1st 00:0
+save 03-kickoff
+hold KeyW
+frames 90
+save 04-run
+release KeyW
+key KeyL 4
+frames 40
+hold KeyW
+hold KeyD
+frames 90
+release KeyD
+save 05-approach
+hold Space
+frames 35
+save 06-charging
+release Space
+frames 60
+release KeyW
+save 07-shot
+hold KeyW
+frames 90
+key KeyK 4
+frames 60
+hold KeyA
+frames 60
+release KeyA
+save 08-chase
+hold Space
+frames 30
+release Space
+frames 90
+hold KeyW
+frames 120
+release KeyW
+key KeyK 4
+frames 90
+hold KeyD
+hold KeyW
+frames 100
+release KeyD
+hold Space
+frames 40
+release Space
+frames 60
+release KeyW
+save 09-shot3
+hold KeyW
+frames 150
+key KeyK 4
+frames 100
+hold Space
+frames 30
+release Space
+frames 90
+save 10-end

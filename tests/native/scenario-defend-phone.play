@@ -1,0 +1,16 @@
+# viewport 390x844@3
+until 1200 =SCENARIO CHALLENGES
+touch =SCENARIO CHALLENGES
+until 120 =Keep the lead until full time
+touch =Keep the lead until full time
+until 1800 2nd 02:48
+save defense-start
+touch 92% 3.5%
+until 60 =PRACTICE PAUSED
+expect Keep the lead until full time
+touch =KEEP PLAYING
+touch 83% 68%
+until 1900 CHALLENGE
+save defense-result
+touch =MAIN MENU
+until 120 =SCENARIO CHALLENGES

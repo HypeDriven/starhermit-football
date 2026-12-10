@@ -16,6 +16,7 @@ import type { AudioBuffer, AudioBusNode, AudioNode, BiquadFilterNode, GainNode, 
 import { settings } from "starhermit:storage";
 import { files } from "starhermit:engine";
 import { clamp01, rand } from "./logic/math.ts";
+import { nextBedGain } from "./logic/presence.ts";
 
 /** The per-player game setting (device + account). */
 const MUTE_KEY = "muted";
@@ -106,7 +107,8 @@ export function createAudio(): Audio {
   let uiBus: GainNode | null = null; // menu clicks -> interface bus
   let crowdBus: GainNode | null = null; // crowd sounds, feeds master + reverb send
   let crowdBedGain: GainNode | null = null; // excitement-controlled bed level
-  let bedTarget = NaN; // the level last scheduled on it
+  let bedSample = 0; // last gain written; eased in script, not on the automation queue
+  let bedTime = Number.NaN;
   let noiseBuffer: AudioBuffer | null = null;
   let excitement = 0.35;
   let muted = readMuted();
@@ -179,7 +181,8 @@ export function createAudio(): Audio {
     bed.gain.value = 0;
     bed.connect(bus);
     crowdBedGain = bed;
-    bedTarget = NaN;
+    bedSample = 0;
+    bedTime = Number.NaN;
     const voices = [
       { freq: 320, q: 0.7, gain: 0.5, pan: -0.7 },
       { freq: 520, q: 0.9, gain: 0.62, pan: -0.25 },
@@ -274,14 +277,13 @@ export function createAudio(): Audio {
 
   function applyExcitement(t: number): void {
     if (!crowdBedGain) return;
-    // Excitement 0..1 mapped to a usable bed level. The match sets it every
-    // frame as the excitement eases; the curve is scheduled again only when
-    // the level moves by 0.002 (a fraction of a decibel), not every frame.
-    const target = Math.pow(clamp01(excitement), 1.4) * 0.5;
-    if (Math.abs(target - bedTarget) < 0.002) return;
-    bedTarget = target;
-    crowdBedGain.gain.cancelScheduledValues(t);
-    crowdBedGain.gain.setTargetAtTime(target, t, 0.4);
+    // Ease in script and write the gain. setTargetAtTime once per change
+    // stacks an automation event, and a match hits the host's 1,024-event
+    // cap (the casual playtest died there).
+    const dt = Number.isFinite(bedTime) ? Math.min(0.1, Math.max(0, t - bedTime)) : 1 / 60;
+    bedTime = t;
+    bedSample = nextBedGain(bedSample, excitement, dt);
+    crowdBedGain.gain.value = bedSample;
   }
 
   // Authored clips: decode everything the manifest lists. Any failure (no

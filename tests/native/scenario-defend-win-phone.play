@@ -1,0 +1,13 @@
+# viewport 390x844@3
+until 1200 =SCENARIO CHALLENGES
+touch =SCENARIO CHALLENGES
+until 120 =Keep the lead until full time
+touch =Keep the lead until full time
+until 1800 2nd 02:48
+frames 19
+touch 83% 68%
+frames 20
+save defense-tackle
+until 1900 =CHALLENGE COMPLETE
+expect =1 – 0
+save defense-win

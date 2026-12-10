@@ -93,7 +93,7 @@ export interface LevelEffects {
   ao: { resolution: number; samples: number; denoiseSamples: number } | null;
   bloom: { resolution: number } | null;
   grade: boolean;
-  antialias: "off" | "fxaa" | "smaa" | "msaa";
+  antialias: "off" | "fxaa" | "smaa" | "msaa" | "taa";
 }
 /** The level each preset's budgets were tuned at. */
 export const TIER_ANCHOR = { low: "quantum", balanced: "molecular", high: "terrestrial", ultra: "galactic" } as const;

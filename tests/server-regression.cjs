@@ -9,6 +9,103 @@ vm.runInThisContext(code, { filename: 'server.js' });
 const game = globalThis.game;
 assert(game, 'globalThis.game missing');
 
+// Authored states share the normal rules and deterministic RNG, including on retry.
+{
+  const sim = globalThis.FootballSim;
+  const chase = sim.createScenario('equalizer', 'Player');
+  const retry = sim.createScenario('equalizer', 'Player');
+  const defense = sim.createScenario('hold-lead', 'Player');
+  const initial = JSON.parse(JSON.stringify(chase.state));
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(retry.state)), initial);
+  assert.strictEqual(chase.state.players[chase.playerId].role, 'FW');
+  assert.strictEqual(chase.state.players[chase.playerId].isAi, false);
+  assert.strictEqual(chase.state.half, 2);
+  assert.strictEqual(chase.state.halfLength * 2 - chase.state.time, 24);
+  assert.deepStrictEqual(chase.state.score, [0, 1]);
+  assert.strictEqual(chase.state.ball.owner, chase.playerId);
+  const shot = new Map([[chase.playerId, { ...sim.emptyInput(), shoot: 0.55 }]]);
+  assert(sim.stepMatch(chase.state, shot, 1 / 60).some(event => event.type === 'kick' && event.kind === 'shoot'));
+  for (let frame = 0; frame < 120 && chase.state.phase === 'play'; frame++) {
+    sim.stepMatch(chase.state, new Map(), 1 / 60);
+  }
+  assert.deepStrictEqual(chase.state.score, [1, 1]);
+  assert.strictEqual(defense.state.halfLength * 2 - defense.state.time, 12);
+  assert.deepStrictEqual(defense.state.score, [1, 0]);
+  assert.strictEqual(defense.state.players[defense.state.ball.owner].team, 1);
+  for (let frame = 0; frame < 900 && defense.state.phase !== 'end'; frame++) {
+    sim.stepMatch(defense.state, new Map(), 1 / 60);
+  }
+  assert.strictEqual(defense.state.phase, 'end');
+  assert.throws(() => sim.createScenario('unknown', 'Player'), /Unknown practice scenario/);
+  console.log('practice scenarios: seeded starts, equalizer and final whistle');
+}
+
+// Shielding: the carrier's body between ball and challenger cuts the poke chance.
+{
+  const sim = globalThis.FootballSim;
+  const carrier = { x: 0, z: 0, vx: 0, vz: 0, facing: 0 };
+  assert.strictEqual(sim.shieldFactor(carrier, { x: -1, z: 0 }), 1);   // directly behind
+  assert.strictEqual(sim.shieldFactor(carrier, { x: 1, z: 0 }), 0);    // in front, goes for the ball
+  assert.strictEqual(sim.shieldFactor(carrier, { x: 0, z: 1 }), 0);    // level
+  const quarter = sim.shieldFactor(carrier, { x: -1, z: 1 });
+  assert(quarter > 0 && quarter < 1);
+  assert.strictEqual(sim.shieldFactor({ ...carrier, vx: 7 }, { x: -1, z: 0 }), 0); // sprinting
+  // Empirical: pokes on a held ball land far less often from behind than from the front.
+  function steals(qx) {
+    const { state, playerId } = sim.createScenario('hold-lead', 'Player');
+    let owner = state.players[state.ball.owner];
+    state.players.forEach(o => { if (o !== owner) { o.x = 500 + o.id; o.z = 500; } });
+    const q = state.players.find(o => o.team !== owner.team);
+    let n = 0;
+    for (let i = 0; i < 400; i++) {
+      owner = state.players[state.ball.owner == null ? owner.id : state.ball.owner];
+      owner.vx = owner.vz = 0; owner.facing = 0; owner.x = 0; owner.z = 0;
+      q.x = qx; q.z = 0; q.stunT = 0; q.tackleT = 0; q.vx = q.vz = 0;
+      state.ball.owner = owner.id;
+      const evs = sim.stepMatch(state, new Map(), 1 / 30);
+      if (evs.some(e => e.type === 'steal' && e.player === q.id)) n++;
+    }
+    return n;
+  }
+  const behind = steals(-0.4), front = steals(0.4);
+  assert(behind < front, 'shielded pokes (' + behind + ') should land less than open ones (' + front + ')');
+  console.log('shielding: behind ' + behind + ' vs front ' + front + ' pokes of 400');
+}
+
+{
+  const sim = globalThis.FootballSim;
+  // playstyles, presets, smart assist
+  const mk = (o) => sim.createMatch(Object.assign({ teamSize: 5, roster: [], seed: 99 }, o));
+  const m = mk({});
+  const styles = new Set(m.players.map(p => p.style));
+  assert(styles.size >= 3, 'several playstyles are in use');
+  assert.strictEqual(m.preset, 'arcade');
+  assert.strictEqual(mk({ preset: 'nope' }).preset, 'arcade');
+  function topSpeed(preset) {
+    const st = mk({ preset });
+    const p = st.players[1]; p.style = 'Balanced';
+    let t = 0;
+    for (; t < 300; t++) {
+      sim.stepMatch(st, new Map([[p.id, { mx: 1, mz: 0, sprint: true, pass: false, shoot: 0, tackle: false }]]), 1 / 30);
+      if (Math.hypot(p.vx, p.vz) > 5) break;
+    }
+    return t;
+  }
+  assert(topSpeed('quick') < topSpeed('arcade') && topSpeed('arcade') < topSpeed('heavy'), 'presets change acceleration');
+  // goalkeeper handling: hard shots at the keeper are held, parried or spilled
+  const seen = new Set();
+  for (let n = 0; n < 200; n++) {
+    const st = mk({ seed: n + 1 });
+    const gk = st.players.find(p => p.role === 'GK' && p.team === 0);
+    st.players.forEach(o => { if (o !== gk) { o.x = 500 + o.id; o.z = 500; } });
+    const gx = gk.x, away = gx < 0 ? 1 : -1;
+    Object.assign(st.ball, { owner: null, x: gx + away * 0.9, z: gk.z, y: 0.5, vx: -away * 14, vz: 0, vy: 0 });
+    for (const e of sim.stepMatch(st, new Map(), 1 / 30)) seen.add(e.type);
+  }
+  assert(seen.has('parry') && seen.has('spill') && seen.has('control'), 'keeper holds, parries and spills: ' + [...seen]);
+  console.log('playstyles, presets and keeper handling: OK');
+}
+
 function makeCtx(now) {
   return {
     now: now,

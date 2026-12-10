@@ -52,6 +52,7 @@ export interface SimBall {
 }
 
 export type SimPhase = "play" | "goal" | "halftime" | "injury" | "end";
+export type PracticeScenario = "equalizer" | "hold-lead";
 
 export interface SimState {
   teamSize: number;
@@ -96,6 +97,7 @@ export interface RosterSeat {
   userId: string | null;
   name: string;
   isAi: boolean;
+  personality?: { aggression: number; positioning: number; dribbling: number; passing: number; workRate: number };
 }
 
 export interface FootballSimApi {
@@ -110,11 +112,15 @@ export interface FootballSimApi {
   pitchFor(teamSize: number): Pitch;
   roleForSlot(slot: number, teamSize: number): Role;
   makeRng(seed: number): () => number;
-  createMatch(opts: { teamSize: number; roster: (RosterSeat | null)[]; seed: number }): SimState;
+  createMatch(opts: { teamSize: number; roster: (RosterSeat | null)[]; seed: number; preset?: string | undefined; assist?: boolean | undefined }): SimState;
+  createScenario(id: PracticeScenario, name: string): { state: SimState; playerId: number };
   resetKickoff(state: SimState, kickoffTeam: number): void;
   stepMatch(state: SimState, inputs: Map<number, SimInput>, dt: number): SimEvent[];
   computeAiInput(state: SimState, p: SimPlayer, dt: number, difficulty?: number): SimInput;
   clearAiPlans(state: SimState | null): void;
+  divisionFor(elo: number): number;
+  developmentFor(matches: number): { pace: number; passing: number; finishing: number };
+  weeklyForm(userId: string, now: number): number;
 }
 
 let loaded: FootballSimApi | null = null;

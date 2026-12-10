@@ -1,0 +1,44 @@
+# viewport 390x844@2
+until 1200 =PRACTICE vs AI
+save 01-menu
+touch =PRACTICE vs AI
+frames 300
+save 02-intro
+until 2400 1st 00:0
+save 03-kickoff
+swipe 90 754 90 690 120
+save 04-run
+touch 324 778
+frames 40
+swipe 90 754 90 690 120
+touch 324 672
+frames 30
+save 05-chase
+swipe 90 754 130 690 120
+touch 324 778
+frames 40
+save 06-shot
+swipe 90 754 50 690 120
+touch 324 574
+frames 30
+swipe 90 754 90 690 120
+touch 324 778
+frames 60
+save 07-play
+swipe 90 754 90 690 120
+touch 324 778
+frames 40
+swipe 90 754 130 700 120
+touch 324 778
+frames 60
+swipe 90 754 90 690 120
+touch 324 778
+frames 60
+save 08-end
+swipe 90 754 50 690 120
+touch 324 574
+frames 30
+swipe 90 754 90 690 120
+touch 324 778
+frames 100
+save 09-late

@@ -1,0 +1,13 @@
+# viewport 960x600
+until 1200 =PRACTICE vs AI
+save 01-menu
+click =PRACTICE vs AI
+frames 300
+save 02-intro
+until 2400 1st 00:0
+save 03-kickoff
+key KeyW 90
+save 04-run
+key Space 20
+frames 30
+save 05-shot
