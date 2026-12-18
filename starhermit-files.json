@@ -2,7 +2,7 @@
   "files": {
     "CLAUDE.md": {"sha256": "298e2d1c82a123a5dabf56777bdb754dd938769c28b6ff91499244269e982e7e", "size": 2836},
     "LICENSE.md": {"sha256": "13324de5e020665146bea6eafc542805d5058daacbf163d89d9434f9367f33b8", "size": 4463},
-    "README.md": {"sha256": "5a0f8339448b8fca4ada8b0926f293daef3e6223412fcaacd56391d4006f5a0b", "size": 6182},
+    "README.md": {"sha256": "9189cbd71a10204dc0bf134283490c6002f9be3be479b526a2a1397c3a66690c", "size": 6182},
     "assets/crest-blue.webp": {"sha256": "1cee0fdb699c1a6bee2f64bf6c56fb1e212e641a9626de36bba65fc6aaa1c645", "size": 4854},
     "assets/crest-blue.webp.ktx2": {"sha256": "86114ae425bef468ba8500a43012607400ab183b4a9eaa69d1822dc8e58f9c22", "size": 87776},
     "assets/crest-red.webp": {"sha256": "d7eddd1b7f341426e0705b792aa7dd1dd82adcaeb7714b2fc8304bb223746b08", "size": 5122},
@@ -183,7 +183,7 @@
     "favicon.png.ktx2": {"sha256": "f29779752ad578e0de6f88984ad52f567a03cfb7b85879ffae958f0332be613e", "size": 87776},
     "icon.png": {"sha256": "2c8eaa4a5320ab35826f421574675909ac4c59a7be22cb83240e49038208e1a8", "size": 9579},
     "icon.png.ktx2": {"sha256": "f29779752ad578e0de6f88984ad52f567a03cfb7b85879ffae958f0332be613e", "size": 87776},
-    "index.html": {"sha256": "989c3665a44a9ec150e6ea16282780c3fd3478ea7cc30733141a20fcb69faa47", "size": 1775},
+    "index.html": {"sha256": "c3f89a0c99742221d1076019c356e63395a76184f90578d567dd7c17d50e2de4", "size": 1775},
     "leaderboards.json": {"sha256": "7d871b691e91dbb0dd69c14f512aab836c896073cc7b614e9b2fd011942d8dd0", "size": 137},
     "publication.json": {"sha256": "4ee7ba738413952bbda7cbe91e09cb3677be8fb5a32bac661d97daab66388598", "size": 4356},
     "server.js": {"sha256": "68178364555c84a3cfcf4904e7334b4393851e32e385e5e67e86134528a57691", "size": 84876},
@@ -209,8 +209,8 @@
     "sfx/whistle-long.opus": {"sha256": "83277873d61e0c3a04b865df41e71e104e9cda4e3ba681d2a1db7cf8ec60a86f", "size": 35099},
     "sfx/whistle-short.opus": {"sha256": "a6d8da0535a483f98cf9485749beed378857a70809ce3291807dcc820b4bd24c", "size": 12965},
     "sh-language.js": {"sha256": "307a2066b6df3cd7fd9b41202d32342389583059386a67436b12d07d50740b01", "size": 13930},
-    "spec.md": {"sha256": "e6a573128815af662917394546049353b4cb099c9cb290045b5020c1da4c7f2e", "size": 57985},
-    "starhermit.txt": {"sha256": "b35eecaf12734c495c0306fbfc5e7062316f7efc23aa508c02bc4ef2b337353f", "size": 3397},
+    "spec.md": {"sha256": "5f09face97fd9012521b2ba142800de5d0aa9af52249d2e4658e7df6cbbda33e", "size": 57995},
+    "starhermit.txt": {"sha256": "53954b42a036129eac78033afbbd853e36a8ec36ab16b5bbb72628718d0aa41a", "size": 3397},
     "todo.md": {"sha256": "2732858a4da3405c8ba5f234361d4b6b2f13fe389f2273c06203003d07de6c83", "size": 2333}
   },
   "excluded": ["assets/localization/common.json", "assets/strings.json", "engine/starhermit.d.ts", "engine/tests/", "engine/tsconfig.json", "package-lock.json", "package.json", "tests/"],

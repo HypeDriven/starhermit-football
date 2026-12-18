@@ -683,9 +683,9 @@ speed, +2% shot aim) and one in three flat (the reverse); the Leaderboard screen
 
 **Cup of sides**: the menu's Cup of Sides is an offline four-side bracket played as two matches: a semi-final against Harbour United (hard-pressing: high aggression and work rate), then, on a win, the final against Solar Athletic (skilful: high dribbling and passing). Each side's AI seats share that side's personality. A win advances, a loss ends the cup, a draw is replayed; the result screen returns to the cup, which can be restarted with New Cup. The bracket's other semi-final is not played.
 
-## Engine 1.71.0
+## Engine 1.72.0
 
-Browser play uses the StarHermit 1.71.0 web runtime with WebGPU and a WebGL 2 fallback. Automatic ray-traced shadows are enabled on supported Vulkan devices, with mapped-shadow fallbacks elsewhere. Packaging creates block-compressed runtime textures and compressed glTF copies, retaining original image fallbacks.
+Browser play uses the StarHermit 1.72.0 web runtime with WebGPU and a WebGL 2 fallback. Automatic ray-traced shadows are enabled on supported Vulkan devices, with mapped-shadow fallbacks elsewhere. Packaging creates block-compressed runtime textures and compressed glTF copies, retaining original image fallbacks.
 
 The manifest sets no `engine.limits.*` lines, so memory budgets follow the device (host API 1.62 and later): video or unified memory, the graphics level, and the native or browser ceilings. Choosing a graphics level above the device in Options does not raise those budgets. Texture fitting stays on (the default). File textures, including the crests and the loading key art, upload at the level's cap; the grass normal and the environment map are data textures and are never fitted. The crowd is a few thousand instances, under the standing 262,144 cap, so the manifest does not raise `engine.limits.instances`. Run meshes, rooms, search lists and model thumbnails are not used: the stadium, players and ball are generated in code and the menus are short lists.
 
