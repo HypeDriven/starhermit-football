@@ -12,7 +12,7 @@
     "metadataSource": "starhermit.txt",
     "createdAt": "2026-07-22T17:14:03.776177+00:00",
     "coverArtSource": "manifest",
-    "coverArtUpdatedAt": "2026-12-16T18:03:45.981433+00:00",
+    "coverArtUpdatedAt": "2026-12-18T16:07:15.858156+00:00",
     "submittedByUserId": "2712e04e-461b-4d23-81ae-e40b429128a8",
     "submittedByUsername": "starhermit",
     "hosting": {
@@ -22,9 +22,9 @@
       "pinnedCommitSha": null,
       "deployedCommitSha": null,
       "deployError": null,
-      "deployedAt": "2026-12-16T18:03:45.958197+00:00",
+      "deployedAt": "2026-12-18T16:07:15.836717+00:00",
       "externalLaunchUrl": null,
-      "engineVersion": "1.62.0",
+      "engineVersion": "1.72.0",
       "deployWarning": null
     },
     "description": "Dribble, pass, tackle, and shoot in fast-paced 3D football matches with human and AI teammates.",
@@ -36,10 +36,10 @@
     "links": [],
     "isDisabled": false
   },
-  "publishedAt": "2026-12-16T18:03:46.120Z",
-  "sourceCommit": "bc8b1cfc4b6912b7dece43cd5b35ad23c4a6edcb",
-  "bytesReceived": 3078805,
-  "archiveSha256": "c4f19d2296069c03f42151a7b6b4b3233b75fb579d4fb692bc15391e8f0c392b",
+  "publishedAt": "2026-12-18T16:07:15.985Z",
+  "sourceCommit": "fa9e29d0d1dc55e2582b040aa6bdcd5841e53eb3",
+  "bytesReceived": 3078843,
+  "archiveSha256": "33de09714ce6c67410d8300238c422cd7b0a9beb3ff489b194578a77171ae465",
   "indexSha256": "9f18463952fda9d364998244cada421ef3dea83e26f2532ea084976f68391674",
   "result": {
     "staged": false,
@@ -48,10 +48,10 @@
     "clientPublished": true,
     "serverImageLoaded": false,
     "imageDigest": null,
-    "bytesReceived": 3078805,
+    "bytesReceived": 3078843,
     "mode": "replace",
     "filesRemoved": 0,
-    "engineVersion": "1.62.0",
+    "engineVersion": "1.72.0",
     "deployWarning": null
   },
   "liveVerification": {
